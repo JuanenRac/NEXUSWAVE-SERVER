@@ -1,0 +1,14 @@
+{
+  "inputs": [
+    "Nodes over HTTP and MQTT"
+  ],
+  "repository": "NEXUSWAVE-SERVER",
+  "modules": [
+    "Contract validation",
+    "Node registry",
+    "Live events"
+  ],
+  "outputs": [
+    "Studio and mobile clients"
+  ]
+}

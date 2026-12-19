@@ -1,0 +1,46 @@
+// NEXUSWAVE-SERVER - HTTP routes.
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
+
+import express, { type Express } from "express";
+import { timingSafeEqual } from "node:crypto";
+import { parseEnvelope } from "./contracts";
+import type { NodeRegistry } from "./registry";
+import packageInfo from "../package.json" with { type: "json" };
+
+const sameText = (a: string, b: string): boolean => {
+  const left = Buffer.from(a);
+  const right = Buffer.from(b);
+  return left.length === right.length && timingSafeEqual(left, right);
+};
+
+export function createApp(registry: NodeRegistry, ingestToken: string | null, onChange: () => void = () => {}): Express {
+  const app = express();
+  app.disable("x-powered-by");
+  app.get("/healthz", (_request, response) => {
+    response.json({ status: "ok" });
+  });
+  app.get("/api/v1/info", (_request, response) => {
+    response.json({ name: packageInfo.name, version: packageInfo.version });
+  });
+  app.get("/api/v1/nodes", (_request, response) => {
+    response.json({ nodes: registry.list(Date.now()) });
+  });
+  app.post("/api/v1/messages", express.json({ limit: "64kb" }), (request, response) => {
+    if (ingestToken === null) {
+      response.status(503).json({ error: "ingest_disabled" });
+      return;
+    }
+    if (!sameText(request.headers.authorization ?? "", `Bearer ${ingestToken}`)) {
+      response.status(401).json({ error: "unauthorized" });
+      return;
+    }
+    const message = parseEnvelope(request.body);
+    if (message === null || !registry.record(message, Date.now())) {
+      response.status(400).json({ error: "rejected" });
+      return;
+    }
+    onChange();
+    response.status(202).json({ accepted: message.msg_id });
+  });
+  return app;
+}

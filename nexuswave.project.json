@@ -1,0 +1,22 @@
+{
+  "schema_version": "1.0",
+  "ecosystem": "NEXUSWAVE",
+  "name": "NEXUSWAVE-SERVER",
+  "version": "0.0.1",
+  "role": "API server: state, coordination of nodes and clients",
+  "stack": "Node.js 22+ / TypeScript / Docker",
+  "technologies": [
+    "TypeScript",
+    "Express",
+    "WebSocket",
+    "MQTT",
+    "Docker"
+  ],
+  "deployment_target": "Linux computer with Node.js 22+",
+  "maturity": "scaffolding",
+  "family": "Core Services",
+  "parent": null,
+  "native_version": "0.0.1",
+  "build": "npm run typecheck && npm test && npm run build",
+  "notes": "Repository skeleton. Nothing has been tried on real hardware."
+}
