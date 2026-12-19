@@ -14,6 +14,8 @@
   ],
   "deployment_target": "Linux computer with Node.js 22+",
   "maturity": "scaffolding",
+  "evidence": "none",
+  "hardware_bound": false,
   "family": "Core Services",
   "parent": null,
   "native_version": "0.0.1",
