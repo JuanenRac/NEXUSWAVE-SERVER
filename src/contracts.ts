@@ -1,5 +1,5 @@
 // NEXUSWAVE-SERVER - the message envelope of NEXUSWAVE-CORE.
-// Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 
 export const SCHEMA_VERSION = "0.0.1";
 export const CHANNELS = [

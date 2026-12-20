@@ -1,5 +1,5 @@
 // NEXUSWAVE-SERVER - HTTP routes.
-// Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 
 import express, { type Express } from "express";
 import { timingSafeEqual } from "node:crypto";
