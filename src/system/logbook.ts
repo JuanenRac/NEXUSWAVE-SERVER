@@ -23,7 +23,7 @@ export class Logbook {
   clean(text: string): string {
     let found = text;
     for (const secret of this.secrets) found = found.split(secret).join("[secret]");
-    return found.replace(/Bearer\s+[!-~]+/g, "Bearer [secret]").replace(/([a-z][a-z0-9+.-]*:\/\/)[^/\s"']*@/gi, "$1[secret]@");
+    return found.replace(/Bearer\s+[!-~]+/g, "Bearer [secret]").replace(/([a-z][a-z0-9+.-]*:\/\/)[^/\s\x22\x27]*@/gi, "$1[secret]@");
   }
 
   add(level: LogLine["level"], text: string): void {
