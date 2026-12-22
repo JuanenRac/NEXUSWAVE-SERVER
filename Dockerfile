@@ -8,10 +8,10 @@ RUN npm run build
 
 FROM node:24-bookworm-slim
 WORKDIR /app
-ENV NODE_ENV=production NEXUSWAVE_HOST=0.0.0.0 NEXUSWAVE_PORT=18090 NEXUSWAVE_ALLOW_OPEN_READ=1
+ENV NODE_ENV=production NEXUSWAVE_HOST=0.0.0.0 NEXUSWAVE_PORT=18190 NEXUSWAVE_ALLOW_OPEN_READ=1
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts
 COPY --from=build /app/dist ./dist
 USER node
-EXPOSE 18090
+EXPOSE 18190
 CMD ["node", "dist/server.mjs"]

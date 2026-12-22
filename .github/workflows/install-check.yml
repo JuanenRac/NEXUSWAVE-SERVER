@@ -1,0 +1,90 @@
+# NEXUSWAVE-SERVER - tries deploy/install.sh for real on a throwaway Linux machine of GitHub (x86_64, not the target arm64 board).
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
+name: Install check
+
+on:
+  pull_request:
+    paths:
+      - "deploy/**"
+      - "src/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/install-check.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: install-check-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  install:
+    name: Install, check over HTTPS, install again
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+          package-manager-cache: false
+
+      - name: Build packages like a release does, with a made-up Studio
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts
+          npm run build
+          version="$(node -p "require('./package.json').version")"
+          mkdir -p out studio/dist
+          echo "<p>studio</p>" > studio/dist/index.html
+          tar -czf "out/nexuswave-server-$version.tgz" dist package.json package-lock.json LICENSE
+          tar -czf "out/nexuswave-studio-$version.tgz" -C studio dist
+          (cd out && sha256sum ./*.tgz | sed 's| \./| |' > SHA256SUMS)
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "NODE_PATH_22=$(command -v node)" >> "$GITHUB_ENV"
+
+      - name: Plan, then install
+        run: |
+          set -euo pipefail
+          args=(--node "$NODE_PATH_22" --server "out/nexuswave-server-$VERSION.tgz" --studio "out/nexuswave-studio-$VERSION.tgz")
+          ./deploy/install.sh --plan "${args[@]}"
+          test ! -e /opt/nexuswave
+          sudo ./deploy/install.sh "${args[@]}" | tee install.log
+          if grep -E '[0-9a-f]{48}' install.log; then echo "::error::a token was printed"; exit 1; fi
+
+      - name: Check what answers
+        run: |
+          set -euo pipefail
+          sudo systemctl is-active nexuswave-server nexuswave-web nexuswave-maintenance
+          url=https://localhost:18543
+          sudo cat /opt/nexuswave/etc/tls/server.crt > ca.crt
+          curl -fsS --cacert ca.crt "$url/healthz"
+          curl -fsS --cacert ca.crt "$url/" | grep -F "<p>studio</p>"
+          test "$(curl -s -o /dev/null -w '%{http_code}' --cacert ca.crt "$url/api/v1/nodes")" = 401
+          sudo ss -ltn | grep -F '127.0.0.1:18543'
+          # An account can be made with the administrator token, and the audit log names the client, not the front.
+          admin="$(sudo sed -n 's/^NEXUSWAVE_ADMIN_TOKEN=//p' /opt/nexuswave/etc/server.env)"
+          curl -fsS --cacert ca.crt -H "authorization: Bearer $admin" -H 'content-type: application/json' \
+            -d '{"name":"check","password":"only-for-this-run-123","role":"admin"}' "$url/api/v1/users"
+          # Reading needs a signed in account.
+          session="$(curl -fsS --cacert ca.crt -H 'content-type: application/json' -d '{"name":"check","password":"only-for-this-run-123"}' "$url/api/v1/login" | jq -r .token)"
+          curl -fsS --cacert ca.crt -H "authorization: Bearer $session" "$url/api/v1/nodes"
+          curl -fsS --cacert ca.crt -H "authorization: Bearer $admin" -H 'x-real-ip: 192.0.2.9' "$url/api/v1/audit" | grep -F '"address":"127.0.0.1"'
+
+      - name: A second run keeps the settings and the certificate
+        run: |
+          set -euo pipefail
+          before="$(sudo sha256sum /opt/nexuswave/etc/server.env /opt/nexuswave/etc/tls/server.crt)"
+          sudo ./deploy/install.sh --server "out/nexuswave-server-$VERSION.tgz" --studio "out/nexuswave-studio-$VERSION.tgz"
+          test "$(sudo sha256sum /opt/nexuswave/etc/server.env /opt/nexuswave/etc/tls/server.crt)" = "$before"
+
+      - name: What the services said
+        if: failure()
+        run: sudo journalctl -u nexuswave-server -u nexuswave-web -u nexuswave-maintenance --no-pager | tail -n 60

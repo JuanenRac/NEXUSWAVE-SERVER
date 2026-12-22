@@ -1,5 +1,5 @@
 # NEXUSWAVE-SERVER - Package build. Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
-# Started by hand only (workflow_dispatch), by the owner, on a commit of main. It builds nexuswave-server-<version>.tgz (dist, package.json, package-lock.json, LICENSE) twice and stops unless both builds give the same bytes.
+# Started by hand only (workflow_dispatch), by the owner, on a commit of main. It builds nexuswave-server-<version>.tgz (dist, package.json, package-lock.json, LICENSE) and nexuswave-deploy-<version>.tgz (deploy/) twice and stops unless both builds give the same bytes.
 # It holds no key, signs nothing and publishes no release: the files, SHA256SUMS and build-manifest.json are one artifact with a build-provenance attestation.
 name: Package build (manual)
 
@@ -105,6 +105,14 @@ jobs:
                       with open(path, "rb") as handle:
                           tar.addfile(info, handle)
           print(len(entries), "files packed")
+          # The installer and its units travel beside the package, not inside it: an update package holds programs only.
+          with open(f"out/nexuswave-deploy-{version}.tgz", "wb") as raw, gzip.GzipFile(filename="", mode="wb", fileobj=raw, mtime=0) as zipped:
+              with tarfile.open(fileobj=zipped, mode="w", format=tarfile.GNU_FORMAT) as tar:
+                  for path in sorted(Path("deploy").iterdir()):
+                      info = tarfile.TarInfo(path.as_posix())
+                      info.size, info.mode, info.mtime = path.stat().st_size, 0o755 if path.suffix == ".sh" else 0o644, epoch
+                      with open(path, "rb") as handle:
+                          tar.addfile(info, handle)
           PY
           ls -l out
 

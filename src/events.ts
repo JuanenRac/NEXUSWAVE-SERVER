@@ -3,7 +3,7 @@
 
 import type { Server } from "node:http";
 import { WebSocket, WebSocketServer } from "ws";
-import { ReadGuard } from "./access";
+import { clientAddress, ReadGuard } from "./access";
 
 /** The clients only listen: a message from one of them has no use, so only a very small one is taken. */
 export const EVENTS_MAX_PAYLOAD_BYTES = 1024;
@@ -31,7 +31,7 @@ export function attachEvents(server: Server, state: () => string, maxClients: nu
       return;
     }
     // The event socket sends the same node list as the read route, so it asks for the same token.
-    if (reads.check(request.headers.authorization, request.socket.remoteAddress ?? "").status !== 200) {
+    if (reads.check(request.headers.authorization, clientAddress(request)).status !== 200) {
       socket.destroy();
       return;
     }
