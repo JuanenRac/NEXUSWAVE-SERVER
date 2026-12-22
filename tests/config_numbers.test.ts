@@ -10,7 +10,7 @@ test("the port is plain decimal digits: blanks, hex, exponent, sign, infinity an
     assert.throws(() => loadConfig({ NEXUSWAVE_PORT: port }), /NEXUSWAVE_PORT/, JSON.stringify(port));
   }
   assert.equal(loadConfig({ NEXUSWAVE_PORT: "8080" }).port, 8080);
-  assert.equal(loadConfig({ NEXUSWAVE_PORT: "0" }).port, 0);
+  assert.throws(() => loadConfig({ NEXUSWAVE_PORT: "0" }), /NEXUSWAVE_PORT/);
   assert.equal(loadConfig({ NEXUSWAVE_PORT: "65535" }).port, 65535);
   assert.throws(() => loadConfig({ NEXUSWAVE_PORT: "65536" }), /NEXUSWAVE_PORT/);
 });

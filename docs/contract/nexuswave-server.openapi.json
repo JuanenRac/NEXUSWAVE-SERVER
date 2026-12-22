@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "NEXUSWAVE server API",
-    "version": "0.0.1",
+    "version": "0.0.2",
     "license": {
       "name": "GPL-3.0-or-later"
     }
@@ -107,6 +107,24 @@
               }
             }
           },
+          "429": {
+            "description": "Too many failed tokens from this address (`too_many_attempts`); `Retry-After` gives the seconds to wait",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
           "503": {
             "description": "Ingest is not configured",
             "content": {
@@ -137,7 +155,8 @@
               "unauthorized",
               "rejected",
               "invalid_json",
-              "payload_too_large"
+              "payload_too_large",
+              "too_many_attempts"
             ],
             "description": "Typed code of the error."
           }
