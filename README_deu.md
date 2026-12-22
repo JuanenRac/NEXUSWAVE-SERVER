@@ -39,6 +39,14 @@ NEXUSWAVE ist eine modulare Plattform aus Knoten, Teilsystemen und Werkzeugen, u
 
 Die Stelle, die die API bereitstellt, den Zustand der Knoten hält und Clients über HTTP, WebSocket und MQTT koordiniert. Sie ist kein einzelner Ausfallpunkt der Ausstrahlung: Jeder Knoten arbeitet selbstständig weiter. Heute gibt es Zustands- und Info-Routen, ein Knotenregister im Speicher und Nachrichtenprüfung. Außerdem liefert er GET /api/v1/chain, den Zustand der Audiokette jedes Knotens, gespeist von dem, was die Knoten über MQTT veröffentlichen, oder auf Wunsch von simulierten Knoten; an echten Geräten wurde nichts gemessen.
 
+## Bildschirmfotos
+
+<p align="center">
+  <img src="docs/screenshots/server-api.png" alt="Echte Antworten des Servers, als Bild dargestellt. Simulierte Daten: seine simulierte Kette und Heartbeats von NEXUSWAVE-TEST." width="100%">
+</p>
+
+<p align="center"><em>Echte Antworten des Servers, als Bild dargestellt. Simulierte Daten: seine simulierte Kette und Heartbeats von NEXUSWAVE-TEST.</em></p>
+
 ## Projektstatus
 
 🟢 Fertig und geprüft · 🟡 Funktioniert mit bekannten Grenzen · 🟠 Teilweise oder ungeprüft · 🔴 Nicht vorhanden

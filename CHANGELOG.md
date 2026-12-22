@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Screenshots in the eight READMEs, taken from the running software (`docs/screenshots/`); the captions say where the data comes from. The `Screenshots` workflow of NEXUSWAVE-DOCS takes them again.
+
 - The environment notes say how NEXUSWAVE-STUDIO and the clients of NEXUSWAVE-SDK send the read token.
 
 - A chain status dated ahead of the server no longer stays for ever: one more than `NEXUSWAVE_CHAIN_MAX_SKEW_MS` (5000) ahead is refused, and one within that margin is kept with the time it arrived, so it expires like the others.

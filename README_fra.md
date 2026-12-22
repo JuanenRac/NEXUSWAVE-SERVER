@@ -39,6 +39,14 @@ NEXUSWAVE est une plateforme modulaire de nœuds, de sous-systèmes et d'outils 
 
 Le point qui expose l'API, conserve l'état des nœuds et coordonne les clients par HTTP, WebSocket et MQTT. Il n'est pas un point de défaillance unique de la diffusion : chaque nœud continue seul. Aujourd'hui : routes de santé et d'information, registre des nœuds en mémoire et validation des messages. Il sert aussi GET /api/v1/chain, l'état de la chaîne audio de chaque nœud, alimenté par ce que les nœuds publient par MQTT ou, sur demande, par des nœuds simulés ; rien n'a été mesuré sur du matériel réel.
 
+## Captures d'écran
+
+<p align="center">
+  <img src="docs/screenshots/server-api.png" alt="Réponses réelles du serveur, mises en image. Données simulées : sa chaîne simulée et les battements de NEXUSWAVE-TEST." width="100%">
+</p>
+
+<p align="center"><em>Réponses réelles du serveur, mises en image. Données simulées : sa chaîne simulée et les battements de NEXUSWAVE-TEST.</em></p>
+
 ## État du projet
 
 🟢 Fait et vérifié · 🟡 Fonctionne avec des limites connues · 🟠 Partiel ou non vérifié · 🔴 Pas fait
