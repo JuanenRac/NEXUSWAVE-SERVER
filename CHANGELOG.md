@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- The installer refuses, for `--https-port` and `--api-port`, the ports of other software of the same machine (HYDRA-UMC, A.R.M.O.R., SYNWAVE, broker), also while that software is stopped.
 - README (eight languages): say what the server keeps, the accounts, roles, optional second factor, audit log, encrypted backup, read token and the updates that are off by default, and that none of it has been run on a real machine.
 - The default port of the server is now 18190 (it was 18090, which another program of the same machine uses). A server set up with `NEXUSWAVE_PORT` is not affected; clients that write the port have to follow.
 - HTTPS front for an installation (`dist/web.mjs`, `nexuswave-web.service`, port 18543): serves Studio and passes the API and the event socket to the server. With `NEXUSWAVE_TRUSTED_PROXY` (off by default) the server takes the address of the client from that front, so the limit of failed attempts and the audit log see each client. `docs/DEPLOY.md`.

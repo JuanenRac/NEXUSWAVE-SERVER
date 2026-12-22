@@ -73,6 +73,14 @@ if [ -n "$studio" ]; then studio_version="$(version_of studio "$studio")"; fi
 for port in "$api_port" "$https_port"; do
   { [[ "$port" =~ ^[1-9][0-9]{3,4}$ ]] && [ "$port" -ge 1024 ] && [ "$port" -le 65535 ]; } || usage "a port is a number from 1024 to 65535"
 done
+# Ports other software of the same machine listens on (HYDRA-UMC, A.R.M.O.R., SYNWAVE, a web server or a broker): a free port
+# now is not enough, since that software may be stopped while this runs.
+for port in "$api_port" "$https_port"; do
+  case "$port" in
+    1883 | 3000 | 4840 | 5000 | 8000 | 8081 | 809[0-9] | 810[0-9] | 811[0-6] | 8443 | 8470 | 8471 | 8883 | 1808[0-9] | 18090 | 18443 | 18444 | 18883 | 50090 | 50114)
+      usage "port $port belongs to other software of the machine" ;;
+  esac
+done
 [ "$api_port" != "$https_port" ] || usage "--api-port and --https-port must differ"
 for name in ${names[@]+"${names[@]}"}; do [[ "$name" =~ ^[A-Za-z0-9.:-]+$ ]] || usage "not a name or an address: $name"; done
 if [ -n "$cert$key" ] && { [ -z "$cert" ] || [ -z "$key" ]; }; then usage "--cert and --key go together"; fi

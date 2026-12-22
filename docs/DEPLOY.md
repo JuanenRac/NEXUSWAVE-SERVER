@@ -1,6 +1,6 @@
 # Installing on a machine
 
-`deploy/install.sh` puts NEXUSWAVE-SERVER and NEXUSWAVE-STUDIO on a Linux machine with systemd, also one that already runs other software. It has been tried on a throwaway x86_64 machine of GitHub Actions (the `Install check` workflow), **not on real arm64 hardware**.
+`deploy/install.sh` puts NEXUSWAVE-SERVER and NEXUSWAVE-STUDIO on a Linux machine with systemd, also one that already runs other software. It has been tried on a throwaway x86_64 machine of GitHub Actions (the `Install check` workflow), **not on real arm64 hardware**. The `Compute module install rehearsal` workflow of SYNWAVE-OS also installs it beside SYNWAVE on an arm64 runner, in a Debian trixie container.
 
 ## What it needs
 
@@ -21,7 +21,7 @@ sudo ./deploy/install.sh --lan --server nexuswave-server-X.Y.Z.tgz --studio nexu
 | Option | Meaning |
 |---|---|
 | `--lan` | HTTPS answers the network. Without it, only the machine itself |
-| `--https-port`, `--api-port` | 18543 and 18190 |
+| `--https-port`, `--api-port` | 18543 and 18190; ports of other software of the machine are refused |
 | `--name NAME` | one more name or address in the certificate |
 | `--cert FILE --key FILE` | a certificate of yours |
 | `--node PATH` | the node program to run with |
