@@ -3,6 +3,10 @@
 
 import express, { type Express, type NextFunction, type Request, type Response } from "express";
 import { ReadGuard, sameText } from "./access";
+import { AuditLog } from "./accounts/audit";
+import type { Accounts } from "./accounts/guard";
+import { registerAccountRoutes } from "./accounts/routes";
+import { Sessions } from "./accounts/sessions";
 import { MESSAGE_MAX_BYTES, parseEnvelope } from "./contracts";
 import { noChain, type ChainSource } from "./chain";
 import { FailureLimiter } from "./limiter";
@@ -18,6 +22,8 @@ export function createApp(
   limiter: FailureLimiter = new FailureLimiter(),
   reads: ReadGuard = new ReadGuard(),
   updates?: UpdateOptions,
+  accounts: Accounts = { users: null, sessions: new Sessions(), audit: new AuditLog() },
+  onRestore: () => void = () => {},
 ): Express {
   const app = express();
   app.disable("x-powered-by");
@@ -72,7 +78,18 @@ export function createApp(
     onChange();
     response.status(202).json({ accepted: message.msg_id });
   });
-  registerUpdateRoutes(app, updates);
+  const adminToken = updates?.adminToken ?? null;
+  registerUpdateRoutes(app, { adminToken: null, backend: null, ...updates, accounts });
+  registerAccountRoutes(app, {
+    accounts,
+    adminToken,
+    registry,
+    onRestore: () => {
+      onRestore();
+      onChange();
+    },
+    limiter: new FailureLimiter(),
+  });
   // The errors of the body parser, with the typed codes of the contract; no error answers with a stack trace.
   app.use((error: { type?: string; status?: number }, _request: Request, response: Response, next: NextFunction) => {
     if (error.type === "entity.too.large") {
