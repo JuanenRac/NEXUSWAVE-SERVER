@@ -39,6 +39,14 @@ NEXUSWAVE è una piattaforma modulare di nodi, sottosistemi e strumenti per gene
 
 Il punto che espone l'API, mantiene lo stato dei nodi e coordina i client via HTTP, WebSocket e MQTT. Non è un punto singolo di guasto della trasmissione: ogni nodo continua da solo. Oggi ha rotte di stato e informazioni, un registro dei nodi in memoria e la validazione dei messaggi. Serve anche GET /api/v1/chain, lo stato della catena audio di ogni nodo, alimentato da ciò che i nodi pubblicano via MQTT o, su richiesta, da nodi simulati; non è stato misurato su apparecchi reali.
 
+## Schermate
+
+<p align="center">
+  <img src="docs/screenshots/server-api.png" alt="Risposte reali del server, rese come immagine. Dati simulati: la sua catena simulata e gli heartbeat di NEXUSWAVE-TEST." width="100%">
+</p>
+
+<p align="center"><em>Risposte reali del server, rese come immagine. Dati simulati: la sua catena simulata e gli heartbeat di NEXUSWAVE-TEST.</em></p>
+
 ## Stato del progetto
 
 🟢 Fatto e verificato · 🟡 Funziona con limiti noti · 🟠 Parziale o non verificato · 🔴 Non fatto

@@ -39,6 +39,14 @@ O NEXUSWAVE é uma plataforma modular de nós, subsistemas e ferramentas para ge
 
 O ponto que expõe a API, guarda o estado dos nós e coordena clientes por HTTP, WebSocket e MQTT. Não é um ponto único de falha da emissão: cada nó continua a funcionar sozinho. Hoje tem rotas de saúde e informação, um registo de nós em memória e validação de mensagens. Serve também GET /api/v1/chain, o estado da cadeia de áudio de cada nó, alimentado pelo que os nós publicam por MQTT ou, a pedido, por nós simulados; não foi medido em equipamento real.
 
+## Capturas de ecrã
+
+<p align="center">
+  <img src="docs/screenshots/server-api.png" alt="Respostas reais do servidor, apresentadas como imagem. Dados simulados: a sua cadeia simulada e sinais de vida do NEXUSWAVE-TEST." width="100%">
+</p>
+
+<p align="center"><em>Respostas reais do servidor, apresentadas como imagem. Dados simulados: a sua cadeia simulada e sinais de vida do NEXUSWAVE-TEST.</em></p>
+
 ## Estado do projeto
 
 🟢 Feito e verificado · 🟡 Funciona, com limites conhecidos · 🟠 Feito em parte ou por verificar · 🔴 Por fazer

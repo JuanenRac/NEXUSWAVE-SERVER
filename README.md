@@ -39,6 +39,14 @@ NEXUSWAVE is a modular platform of nodes, subsystems and tools to generate, proc
 
 The point that exposes the API, keeps the state of the nodes and coordinates clients over HTTP, WebSocket and MQTT. It is not a single point of failure for the broadcast: each node keeps working on its own. Today it has health and information routes, a node registry in memory and message validation. It also serves GET /api/v1/chain, the status of the audio chain of each node, fed by what the nodes publish over MQTT or, on request, by simulated nodes; it was not measured on real equipment.
 
+## Screenshots
+
+<p align="center">
+  <img src="docs/screenshots/server-api.png" alt="Real answers of the server, rendered as an image. Simulated data: its simulated chain and heartbeats from NEXUSWAVE-TEST." width="100%">
+</p>
+
+<p align="center"><em>Real answers of the server, rendered as an image. Simulated data: its simulated chain and heartbeats from NEXUSWAVE-TEST.</em></p>
+
 ## Project status
 
 🟢 Done and verified · 🟡 Works, with known limits · 🟠 Partly done or not verified yet · 🔴 Not done

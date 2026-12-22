@@ -39,6 +39,14 @@ NEXUSWAVE 是用于生成、处理、分发、监测和控制模拟调频广播�
 
 对外提供 API、保存节点状态，并通过 HTTP、WebSocket 和 MQTT 协调客户端。它不是播出的单点故障：每个节点都能独立运行。目前具备健康与信息路由、内存中的节点登记和消息校验。 还提供 GET /api/v1/chain，返回各节点的音频链状态，数据来自节点通过 MQTT 发布的内容，或在需要时来自模拟节点；尚未在真实设备上测量。
 
+## 界面截图
+
+<p align="center">
+  <img src="docs/screenshots/server-api.png" alt="服务器的真实响应，渲染为图片。数据为模拟：其模拟链和 NEXUSWAVE-TEST 发出的心跳。" width="100%">
+</p>
+
+<p align="center"><em>服务器的真实响应，渲染为图片。数据为模拟：其模拟链和 NEXUSWAVE-TEST 发出的心跳。</em></p>
+
 ## 项目状态
 
 🟢 已完成并验证 · 🟡 可用但有已知限制 · 🟠 部分完成或未验证 · 🔴 未完成
