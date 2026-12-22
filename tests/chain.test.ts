@@ -6,7 +6,7 @@ import { once } from "node:events";
 import { test } from "node:test";
 import type { AddressInfo } from "node:net";
 import { createApp } from "../src/app";
-import { noChain, simulatedChain } from "../src/chain";
+import { noChain, simulatedChain, simulatedChainFrom } from "../src/chain";
 import { loadConfig } from "../src/config";
 import { NodeRegistry } from "../src/registry";
 import { problems, type Schema } from "./contract_check";
@@ -39,6 +39,17 @@ test("the counters only grow and the limiter is never active when it is off", ()
     });
     before = now;
   }
+});
+
+test("the RTP counters count from the start of the simulated stream and not from 1970", () => {
+  const started = Date.UTC(2026, 0, 1);
+  const source = simulatedChainFrom(started);
+  for (const node of source(started).nodes) assert.deepEqual(node.rtp, { received: 0, lost: 0, reordered: 0 });
+  // one packet every 20 ms: an hour of stream is 180 000 packets
+  for (const node of source(started + 3_600_000).nodes) assert.equal(node.rtp.received, 180_000);
+  // a clock set back before the start never gives a negative count
+  for (const node of source(started - 5000).nodes) assert.equal(node.rtp.received, 0);
+  assert.equal(source(started).nodes[0].updated_ms, started);
 });
 
 test("the limiter of the simulation is seen both active and inactive", () => {
