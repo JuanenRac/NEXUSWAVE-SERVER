@@ -27,6 +27,8 @@ export interface Config {
   sessionIdleMs: number;
   sessionMaxMs: number;
   auditMaxBytes: number;
+  /** True: an administrator may restart the server, which the service manager has to start again. */
+  restart: boolean;
 }
 
 const LOOPBACK = new Set(["127.0.0.1", "::1", "localhost"]);
@@ -101,5 +103,28 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     sessionIdleMs: bounded(env, "NEXUSWAVE_SESSION_IDLE_MINUTES", 30, 1, 1440) * 60_000,
     sessionMaxMs: bounded(env, "NEXUSWAVE_SESSION_MAX_MINUTES", 720, 1, 10_080) * 60_000,
     auditMaxBytes: bounded(env, "NEXUSWAVE_AUDIT_MAX_BYTES", 5_000_000, 10_000, 100_000_000),
+    restart: env.NEXUSWAVE_RESTART === "1",
+  };
+}
+
+/** The settings without any secret, address of another machine or path: what a diagnostics file may say. */
+export function publicSettings(config: Config): Record<string, string | number | boolean | null> {
+  return {
+    port: config.port,
+    loopback_only: LOOPBACK.has(config.host),
+    trusted_proxy: config.trustedProxy !== null,
+    ingest_token_set: config.ingestToken !== null,
+    read_token_set: config.readToken !== null,
+    admin_token_set: config.adminToken !== null,
+    require_login: config.requireLogin,
+    data_folder: config.dataDir !== null,
+    mqtt: config.mqttUrl !== null,
+    simulate_chain: config.simulateChain,
+    updates: config.update,
+    restart: config.restart,
+    events_max_clients: config.eventsMaxClients,
+    chain_stale_ms: config.chainStaleMs,
+    auth_max_failures: config.authMaxFailures,
+    auth_window_ms: config.authWindowMs,
   };
 }

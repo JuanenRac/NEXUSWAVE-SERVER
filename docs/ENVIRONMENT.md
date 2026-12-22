@@ -14,6 +14,12 @@ The data folder, the accounts, the second factor, the audit log and backup are i
 
 Off by default; see [UPDATES.md](UPDATES.md).
 
+## Health, logs and restart
+
+For an administrator or technician account, or the administrator token ([ROUTES.md](ROUTES.md)): `/api/v1/system` says the version, uptime, load, memory, the disk of the data folder, the temperature where the system tells it, and the state of the data folder, MQTT and updates. `/api/v1/system/logs` gives the last 1000 lines the server printed since it started, kept in memory. `/api/v1/system/diagnostics` is a file for whoever helps, without tokens, passwords, account names or network addresses; it holds the node ids, so read it before handing it over.
+
+`NEXUSWAVE_RESTART=1` lets an administrator restart the server (off by default). The server saves the node list and ends with code 75: set it only where a service manager starts it again (the unit of an installation has `Restart=on-failure`; a container needs a restart policy). Sessions end with a restart.
+
 ## HTTPS front
 
 Used by an installation ([DEPLOY.md](DEPLOY.md)); `dist/web.mjs` serves Studio and passes `/api` and `/healthz` to the server.
