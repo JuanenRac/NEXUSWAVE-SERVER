@@ -7,19 +7,46 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ReadGuard } from "./access";
+import { AuditLog } from "./accounts/audit";
+import { signedIn, type Accounts } from "./accounts/guard";
+import { Sessions } from "./accounts/sessions";
+import { Users } from "./accounts/users";
 import { createApp } from "./app";
 import { ChainFeed, connectChainFeed, noChain, simulatedChain } from "./chain";
 import { loadConfig } from "./config";
 import { readEnvelope } from "./contracts";
 import { attachEvents } from "./events";
 import { FailureLimiter } from "./limiter";
-import { NodeRegistry } from "./registry";
+import { NodeRegistry, parseNodes } from "./registry";
+import { DataDir } from "./storage";
 import type { UpdateBackend } from "./maintenance/engine";
 import { HelperClient } from "./maintenance/service";
 import { simulatedEngine } from "./update/simulator";
 
 const config = loadConfig(process.env);
 const registry = new NodeRegistry();
+// Nodes, accounts and the audit log survive a restart when there is a data folder.
+const folder = config.dataDir === null ? null : await DataDir.open(config.dataDir);
+const accounts: Accounts = {
+  users: folder === null ? null : await Users.open(folder),
+  sessions: new Sessions(config.sessionIdleMs, config.sessionMaxMs),
+  audit: new AuditLog(folder?.file("audit.jsonl") ?? null, config.auditMaxBytes),
+};
+if (folder !== null) registry.replace(parseNodes((await folder.read("nodes.json")) ?? []) ?? []);
+let written = JSON.stringify(registry.snapshot());
+const save = async (): Promise<void> => {
+  const nodes = registry.snapshot();
+  const text = JSON.stringify(nodes);
+  if (folder === null || text === written) return;
+  await folder.write("nodes.json", nodes);
+  written = text;
+};
+if (folder !== null) {
+  setInterval(() => void save().catch((error: unknown) => console.error(error)), config.saveIntervalMs).unref();
+  for (const signal of ["SIGINT", "SIGTERM"] as const) {
+    process.once(signal, () => void save().catch((error: unknown) => console.error(error)).finally(() => process.exit(0)));
+  }
+}
 const state = (): string => JSON.stringify({ type: "state", nodes: registry.list(Date.now()) });
 let broadcast = (): void => {};
 // The chain comes from the simulation when that is asked for; otherwise from what the nodes publish over MQTT, and with no broker, empty.
@@ -27,12 +54,19 @@ const chainFeed = new ChainFeed(config.chainStaleMs, config.chainMaxSkewMs);
 const chainSource = config.simulateChain ? simulatedChain : config.mqttUrl !== null ? chainFeed.source : noChain;
 const limiter = new FailureLimiter(config.authMaxFailures, config.authWindowMs);
 // One guard for the routes and the event socket, so that both count the same failed reads.
-const reads = new ReadGuard(config.readToken, new FailureLimiter(config.authMaxFailures, config.authWindowMs));
+const reads = new ReadGuard(
+  config.readToken,
+  new FailureLimiter(config.authMaxFailures, config.authWindowMs),
+  (authorization) => signedIn(accounts, authorization) !== null,
+  config.requireLogin,
+);
 let updater: UpdateBackend | null = null;
 if (config.update === "helper") updater = new HelperClient(config.maintSocket);
 if (config.update === "simulate") updater = (await simulatedEngine(await mkdtemp(join(tmpdir(), "nexuswave-update-")))).engine;
 const updates = { adminToken: config.adminToken, backend: updater, limiter: new FailureLimiter(config.authMaxFailures, config.authWindowMs) };
-const server = createServer(createApp(registry, config.ingestToken, () => broadcast(), chainSource, limiter, reads, updates));
+const server = createServer(createApp(registry, config.ingestToken, () => broadcast(), chainSource, limiter, reads, updates, accounts, () =>
+  void save().catch((error: unknown) => console.error(error)),
+));
 broadcast = attachEvents(server, state, config.eventsMaxClients, reads);
 
 if (config.mqttUrl !== null) {

@@ -17,6 +17,14 @@ export interface Config {
   authMaxFailures: number;
   authWindowMs: number;
   eventsMaxClients: number;
+  /** Where nodes, accounts and the audit log are kept; null: nothing is kept and there are no accounts. */
+  dataDir: string | null;
+  /** True: a read needs an account or the read token. */
+  requireLogin: boolean;
+  saveIntervalMs: number;
+  sessionIdleMs: number;
+  sessionMaxMs: number;
+  auditMaxBytes: number;
 }
 
 const LOOPBACK = new Set(["127.0.0.1", "::1", "localhost"]);
@@ -53,9 +61,13 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
   if (adminToken !== null && (adminToken === ingestToken || adminToken === readToken)) {
     throw new Error("NEXUSWAVE_ADMIN_TOKEN must differ from the other tokens");
   }
+  // STATE_DIRECTORY is what systemd sets for a unit with StateDirectory=.
+  const dataDir = env.NEXUSWAVE_DATA_DIR || env.STATE_DIRECTORY?.split(":")[0] || null;
+  const requireLogin = env.NEXUSWAVE_REQUIRE_LOGIN === "1";
+  if (requireLogin && dataDir === null) throw new Error("NEXUSWAVE_REQUIRE_LOGIN needs NEXUSWAVE_DATA_DIR, where the accounts are kept");
   // Without a read token anyone who reaches the server reads, so listening beyond this machine is asked for on purpose.
-  if (!LOOPBACK.has(host) && readToken === null && env.NEXUSWAVE_ALLOW_OPEN_READ !== "1") {
-    throw new Error("NEXUSWAVE_HOST is not loopback: set NEXUSWAVE_READ_TOKEN, or NEXUSWAVE_ALLOW_OPEN_READ=1 to accept open reading");
+  if (!LOOPBACK.has(host) && readToken === null && !requireLogin && env.NEXUSWAVE_ALLOW_OPEN_READ !== "1") {
+    throw new Error("NEXUSWAVE_HOST is not loopback: set NEXUSWAVE_READ_TOKEN or NEXUSWAVE_REQUIRE_LOGIN=1, or NEXUSWAVE_ALLOW_OPEN_READ=1 to accept open reading");
   }
   const chainStaleMs = wholeNumber(env.NEXUSWAVE_CHAIN_STALE_MS || "10000");
   if (!Number.isInteger(chainStaleMs) || chainStaleMs < 1000 || chainStaleMs > 3_600_000) {
@@ -76,5 +88,11 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     authMaxFailures: bounded(env, "NEXUSWAVE_AUTH_MAX_FAILURES", 10, 0, 1000),
     authWindowMs: bounded(env, "NEXUSWAVE_AUTH_WINDOW_MS", 60_000, 1000, 3_600_000),
     eventsMaxClients: bounded(env, "NEXUSWAVE_EVENTS_MAX_CLIENTS", 64, 1, 1024),
+    dataDir,
+    requireLogin,
+    saveIntervalMs: bounded(env, "NEXUSWAVE_SAVE_INTERVAL_MS", 30_000, 1000, 3_600_000),
+    sessionIdleMs: bounded(env, "NEXUSWAVE_SESSION_IDLE_MINUTES", 30, 1, 1440) * 60_000,
+    sessionMaxMs: bounded(env, "NEXUSWAVE_SESSION_MAX_MINUTES", 720, 1, 10_080) * 60_000,
+    auditMaxBytes: bounded(env, "NEXUSWAVE_AUDIT_MAX_BYTES", 5_000_000, 10_000, 100_000_000),
   };
 }

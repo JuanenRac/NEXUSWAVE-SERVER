@@ -248,6 +248,9 @@
         "summary": "Installed versions, staged plan, job and history of updates",
         "security": [
           {
+            "session": []
+          },
+          {
             "adminToken": []
           }
         ],
@@ -257,6 +260,16 @@
           },
           "401": {
             "description": "Wrong or missing administrator token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The account has not the role (`forbidden`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -292,6 +305,9 @@
       "post": {
         "summary": "Download and verify the newest GitHub release; installs nothing",
         "security": [
+          {
+            "session": []
+          },
           {
             "adminToken": []
           }
@@ -339,7 +355,7 @@
             }
           },
           "403": {
-            "description": "Updating, or this source of updates, is switched off (`update_off`, `source_off`)",
+            "description": "Updating, or this source of updates, is switched off (`update_off`, `source_off`), or the account has not the role (`forbidden`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -406,6 +422,9 @@
         "summary": "Upload a signed package and verify it; installs nothing",
         "security": [
           {
+            "session": []
+          },
+          {
             "adminToken": []
           }
         ],
@@ -468,7 +487,7 @@
             }
           },
           "403": {
-            "description": "Updating, or this source of updates, is switched off (`update_off`, `source_off`)",
+            "description": "Updating, or this source of updates, is switched off (`update_off`, `source_off`), or the account has not the role (`forbidden`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -535,6 +554,9 @@
         "summary": "Install the staged plan; `confirm` repeats the name of the component",
         "security": [
           {
+            "session": []
+          },
+          {
             "adminToken": []
           }
         ],
@@ -585,7 +607,7 @@
             }
           },
           "403": {
-            "description": "Updating, or this source of updates, is switched off (`update_off`, `source_off`)",
+            "description": "Updating, or this source of updates, is switched off (`update_off`, `source_off`), or the account has not the role (`forbidden`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -631,6 +653,9 @@
       "post": {
         "summary": "Go back to the version that ran before",
         "security": [
+          {
+            "session": []
+          },
           {
             "adminToken": []
           }
@@ -682,7 +707,7 @@
             }
           },
           "403": {
-            "description": "Updating, or this source of updates, is switched off (`update_off`, `source_off`)",
+            "description": "Updating, or this source of updates, is switched off (`update_off`, `source_off`), or the account has not the role (`forbidden`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -713,6 +738,1105 @@
           },
           "503": {
             "description": "No administrator token is configured (`admin_disabled`), or the maintenance helper does not answer (`helper_unavailable`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/login": {
+      "post": {
+        "summary": "Sign in; answers a session token, the role and whether a second factor is on",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "password": {
+                    "type": "string"
+                  },
+                  "code": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name",
+                  "password"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Not what is asked (`rejected`, `weak_password`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Wrong name, password or code (`unauthorized`), or the account asks for a code (`code_required`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many wrong attempts from this address (`too_many_attempts`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No data folder, so there are no accounts (`no_storage`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/logout": {
+      "post": {
+        "summary": "End the session",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No data folder, so there are no accounts (`no_storage`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me": {
+      "get": {
+        "summary": "The own account",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No data folder, so there are no accounts (`no_storage`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/password": {
+      "post": {
+        "summary": "Change the own password",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "current": {
+                    "type": "string"
+                  },
+                  "password": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "current",
+                  "password"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Not what is asked (`rejected`, `weak_password`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The password is wrong (`wrong_password`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many wrong attempts from this address (`too_many_attempts`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No data folder, so there are no accounts (`no_storage`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/2fa": {
+      "post": {
+        "summary": "A new secret for the second factor; it does nothing until confirmed",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "password": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "password"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success: `secret` and `uri`"
+          },
+          "401": {
+            "description": "Not signed in (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The password is wrong (`wrong_password`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The second factor is already on (`already_on`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many wrong attempts from this address (`too_many_attempts`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No data folder, so there are no accounts (`no_storage`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/2fa/confirm": {
+      "post": {
+        "summary": "Turn the second factor on with a code of the new secret",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "code"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Wrong code (`wrong_code`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many wrong attempts from this address (`too_many_attempts`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No data folder, so there are no accounts (`no_storage`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/2fa/disable": {
+      "post": {
+        "summary": "Turn the second factor off",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "password": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "password"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The password is wrong (`wrong_password`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many wrong attempts from this address (`too_many_attempts`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No data folder, so there are no accounts (`no_storage`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/users": {
+      "get": {
+        "summary": "The accounts, without hashes or secrets",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "adminToken": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The account has not the role (`forbidden`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many wrong attempts from this address (`too_many_attempts`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No data folder, so there are no accounts (`no_storage`), or neither an administrator token nor account exists (`admin_disabled`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "A new account; the role is admin, technician, operator or observer",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "adminToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "password": {
+                    "type": "string"
+                  },
+                  "role": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name",
+                  "password",
+                  "role"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created"
+          },
+          "400": {
+            "description": "Not what is asked (`rejected`, `weak_password`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The account has not the role (`forbidden`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The name is taken or there is no room (`exists`), or the first account is not an administrator (`last_admin`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many wrong attempts from this address (`too_many_attempts`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No data folder, so there are no accounts (`no_storage`), or neither an administrator token nor account exists (`admin_disabled`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/users/{name}": {
+      "patch": {
+        "summary": "Another role or password, or second factor reset; signs the account out",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "adminToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "role": {
+                    "type": "string"
+                  },
+                  "password": {
+                    "type": "string"
+                  },
+                  "reset_2fa": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Not what is asked (`rejected`, `weak_password`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The account has not the role (`forbidden`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such account (`not_found`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The last administrator stays (`last_admin`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many wrong attempts from this address (`too_many_attempts`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No data folder, so there are no accounts (`no_storage`), or neither an administrator token nor account exists (`admin_disabled`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9._-]{0,31}$"
+            }
+          }
+        ]
+      },
+      "delete": {
+        "summary": "Remove an account",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "adminToken": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The account has not the role (`forbidden`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such account (`not_found`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The last administrator stays (`last_admin`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many wrong attempts from this address (`too_many_attempts`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No data folder, so there are no accounts (`no_storage`), or neither an administrator token nor account exists (`admin_disabled`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9._-]{0,31}$"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/audit": {
+      "get": {
+        "summary": "Who did what, newest first: `persistent` and `entries`",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "adminToken": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The account has not the role (`forbidden`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many wrong attempts from this address (`too_many_attempts`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No data folder, so there are no accounts (`no_storage`), or neither an administrator token nor account exists (`admin_disabled`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000,
+              "default": 100
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/backup": {
+      "post": {
+        "summary": "The accounts and the node list, encrypted with the passphrase",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "adminToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "passphrase": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "passphrase"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The backup file"
+          },
+          "400": {
+            "description": "Not what is asked (`rejected`, `weak_password`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The account has not the role (`forbidden`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many wrong attempts from this address (`too_many_attempts`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No data folder, so there are no accounts (`no_storage`), or neither an administrator token nor account exists (`admin_disabled`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/restore": {
+      "post": {
+        "summary": "Put a backup in place; `confirm` is the word restore",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "adminToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "passphrase": {
+                    "type": "string"
+                  },
+                  "backup": {
+                    "type": "object"
+                  },
+                  "confirm": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "passphrase",
+                  "backup",
+                  "confirm"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Not a backup, another passphrase or changed (`bad_backup`), or not confirmed (`not_confirmed`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The account has not the role (`forbidden`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It would leave no way in (`last_admin`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body is over 900 KiB (`payload_too_large`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many wrong attempts from this address (`too_many_attempts`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No data folder, so there are no accounts (`no_storage`), or neither an administrator token nor account exists (`admin_disabled`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -897,6 +2021,11 @@
       "adminToken": {
         "type": "http",
         "scheme": "bearer"
+      },
+      "session": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "The token answered by the login route."
       }
     }
   }

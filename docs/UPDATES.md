@@ -72,4 +72,4 @@ Then `sudo systemctl restart nexuswave-maintenance nexuswave-server`. The token 
 
 ## Not there yet
 
-The helper does not update itself (install it again with the script). There are no user accounts or two-factor codes: the administrator is whoever has the token.
+The helper does not update itself (install it again with the script). The administrator is whoever has the token or an account with the administrator role; a technician account may look and check but not install ([ACCOUNTS.md](ACCOUNTS.md)).
