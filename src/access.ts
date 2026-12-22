@@ -2,6 +2,8 @@
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 
 import { timingSafeEqual } from "node:crypto";
+import type { IncomingMessage, Server } from "node:http";
+import { isIP } from "node:net";
 import { FailureLimiter } from "./limiter";
 
 export const sameText = (a: string, b: string): boolean => {
@@ -9,6 +11,29 @@ export const sameText = (a: string, b: string): boolean => {
   const right = Buffer.from(b);
   return left.length === right.length && timingSafeEqual(left, right);
 };
+
+const CLIENT = Symbol("client address");
+const plain = (address: string): string => address.replace(/^::ffff:/i, "");
+
+/**
+ * Behind a proxy of this machine every connection comes from the proxy. When its local address is configured, and only then and
+ * only from it, the client is the one the proxy names in `x-real-ip`; anything else in that header is ignored.
+ */
+export function trustProxy(server: Server, proxy: string | null): void {
+  if (proxy === null) return;
+  const mark = (request: IncomingMessage): void => {
+    const named = request.headers["x-real-ip"];
+    if (plain(request.socket.remoteAddress ?? "") === proxy && typeof named === "string" && isIP(named) !== 0) {
+      (request as IncomingMessage & { [CLIENT]?: string })[CLIENT] = plain(named);
+    }
+  };
+  server.prependListener("request", mark);
+  server.prependListener("upgrade", mark);
+}
+
+/** Whom the failed attempts are counted against and the audit log names. */
+export const clientAddress = (request: IncomingMessage): string =>
+  (request as IncomingMessage & { [CLIENT]?: string })[CLIENT] ?? request.socket.remoteAddress ?? "";
 
 export type ReadVerdict = { status: 200 } | { status: 401 } | { status: 429; retryAfterS: number };
 

@@ -11,7 +11,7 @@ import { helperServer } from "./service";
 const run = promisify(execFile);
 const env = process.env;
 const socket = env.NEXUSWAVE_MAINT_SOCKET || "/run/nexuswave-maintenance/helper.sock";
-const port = Number(env.NEXUSWAVE_PORT || "18090");
+const port = Number(env.NEXUSWAVE_PORT || "18190");
 const healthUrl = env.NEXUSWAVE_MAINT_HEALTH_URL || `http://127.0.0.1:${port}/healthz`;
 const UNIT = "nexuswave-server.service";
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));

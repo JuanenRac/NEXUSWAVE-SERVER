@@ -11,6 +11,8 @@ RuntimeDirectory=nexuswave-maintenance
 RuntimeDirectoryMode=0750
 EnvironmentFile=/opt/nexuswave/etc/maintenance.env
 Environment=npm_config_cache=/opt/nexuswave/maintenance/npm-cache
+# The helper runs npm when a new version has other dependencies.
+Environment=PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 ExecStart=/usr/bin/node /opt/nexuswave/maintenance/maintenance.mjs
 Restart=on-failure
 RestartSec=5

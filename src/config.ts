@@ -4,6 +4,8 @@
 export interface Config {
   host: string;
   port: number;
+  /** The loopback address of a proxy of this machine whose word about the address of the client is taken; null: none. */
+  trustedProxy: string | null;
   ingestToken: string | null;
   readToken: string | null;
   adminToken: string | null;
@@ -50,8 +52,12 @@ function bounded(env: Record<string, string | undefined>, name: string, fallback
 
 export function loadConfig(env: Record<string, string | undefined>): Config {
   const host = env.NEXUSWAVE_HOST || "127.0.0.1";
-  const port = wholeNumber(env.NEXUSWAVE_PORT || "18090");
+  const port = wholeNumber(env.NEXUSWAVE_PORT || "18190");
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("NEXUSWAVE_PORT is not a port (1 to 65535)");
+  const trustedProxy = env.NEXUSWAVE_TRUSTED_PROXY || null;
+  if (trustedProxy !== null && trustedProxy !== "::1" && !/^127(\.(25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])){3}$/.test(trustedProxy)) {
+    throw new Error("NEXUSWAVE_TRUSTED_PROXY is a loopback address, such as 127.0.0.2");
+  }
   const ingestToken = token(env, "NEXUSWAVE_INGEST_TOKEN");
   const readToken = token(env, "NEXUSWAVE_READ_TOKEN");
   // A reader must not be able to send messages with what it was given to read.
@@ -76,6 +82,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
   return {
     host,
     port,
+    trustedProxy,
     ingestToken,
     readToken,
     adminToken,

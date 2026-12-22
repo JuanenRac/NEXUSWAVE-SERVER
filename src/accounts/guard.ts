@@ -2,7 +2,7 @@
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 
 import type { NextFunction, Request, Response } from "express";
-import { sameText } from "../access";
+import { clientAddress, sameText } from "../access";
 import type { FailureLimiter } from "../limiter";
 import type { AuditLog } from "./audit";
 import type { Sessions } from "./sessions";
@@ -13,7 +13,7 @@ export const TOKEN_ACTOR = "admin-token";
 export const bearer = (authorization: string | undefined): string | null =>
   authorization !== undefined && authorization.startsWith("Bearer ") ? authorization.slice(7) : null;
 
-export const address = (request: Request): string => request.socket.remoteAddress ?? "";
+export const address = (request: Request): string => clientAddress(request);
 
 export interface Accounts {
   /** Null without a data folder: there are no accounts. */

@@ -17,6 +17,9 @@ ProtectSystem=strict
 ProtectHome=true
 PrivateTmp=true
 PrivateDevices=true
+# /var/lib/nexuswave, for what the server keeps on disk.
+StateDirectory=nexuswave
+StateDirectoryMode=0700
 
 [Install]
 WantedBy=multi-user.target
