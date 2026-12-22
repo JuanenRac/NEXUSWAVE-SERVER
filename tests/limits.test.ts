@@ -88,8 +88,12 @@ test("a body over 64 KiB is refused with 413 and a body that is not JSON with 40
   const registry = new NodeRegistry();
   const authorization = `Bearer ${token}`;
   const big = JSON.stringify({ ...message, payload: { filler: "x".repeat(70 * 1024) } });
-  assert.equal((await call(token, "POST", "/api/v1/messages", { authorization, body: big, registry })).status, 413);
-  assert.equal((await call(token, "POST", "/api/v1/messages", { authorization, body: "{not json", registry })).status, 400);
+  const tooBig = await call(token, "POST", "/api/v1/messages", { authorization, body: big, registry });
+  assert.equal(tooBig.status, 413);
+  assert.deepEqual(tooBig.body, { error: "payload_too_large" });
+  const notJson = await call(token, "POST", "/api/v1/messages", { authorization, body: "{not json", registry });
+  assert.equal(notJson.status, 400);
+  assert.deepEqual(notJson.body, { error: "invalid_json" });
   assert.deepEqual(registry.list(Date.now()), []);
   const small = JSON.stringify({ ...message, payload: { filler: "x".repeat(60 * 1024) } });
   assert.equal((await call(token, "POST", "/api/v1/messages", { authorization, body: small, registry })).status, 202);
