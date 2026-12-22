@@ -49,12 +49,13 @@ async function call(
   }
 }
 
-test("each read route answers 200 with JSON and the contract declares only that", async () => {
+test("without a read token each read route answers 200 with JSON, and only the liveness route declares no other answer", async () => {
   const contract = JSON.parse(readFileSync(here("../docs/contract/nexuswave-server.openapi.json"), "utf8")) as {
     paths: Record<string, { get?: { responses: Record<string, unknown> } }>;
   };
   for (const path of ["/healthz", "/api/v1/info", "/api/v1/nodes", "/api/v1/chain"]) {
-    assert.deepEqual(Object.keys(contract.paths[path].get?.responses ?? {}), ["200"], path);
+    const declared = path === "/healthz" ? ["200"] : ["200", "401", "429"];
+    assert.deepEqual(Object.keys(contract.paths[path].get?.responses ?? {}), declared, path);
     const reply = await call(token, "GET", path);
     assert.equal(reply.status, 200, path);
     assert.match(reply.type, /^application\/json/, path);

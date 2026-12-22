@@ -2,18 +2,12 @@
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 
 import express, { type Express, type NextFunction, type Request, type Response } from "express";
-import { timingSafeEqual } from "node:crypto";
+import { ReadGuard, sameText } from "./access";
 import { MESSAGE_MAX_BYTES, parseEnvelope } from "./contracts";
 import { noChain, type ChainSource } from "./chain";
 import { FailureLimiter } from "./limiter";
 import type { NodeRegistry } from "./registry";
 import packageInfo from "../package.json" with { type: "json" };
-
-const sameText = (a: string, b: string): boolean => {
-  const left = Buffer.from(a);
-  const right = Buffer.from(b);
-  return left.length === right.length && timingSafeEqual(left, right);
-};
 
 export function createApp(
   registry: NodeRegistry,
@@ -21,19 +15,31 @@ export function createApp(
   onChange: () => void = () => {},
   chain: ChainSource = noChain,
   limiter: FailureLimiter = new FailureLimiter(),
+  reads: ReadGuard = new ReadGuard(),
 ): Express {
   const app = express();
   app.disable("x-powered-by");
+  // The liveness route is the only read that never asks for the token.
+  const readable = (request: Request, response: Response, next: NextFunction): void => {
+    const verdict = reads.check(request.headers.authorization, request.socket.remoteAddress ?? "");
+    if (verdict.status === 200) {
+      next();
+    } else if (verdict.status === 429) {
+      response.set("retry-after", String(verdict.retryAfterS)).status(429).json({ error: "too_many_attempts" });
+    } else {
+      response.status(401).json({ error: "unauthorized" });
+    }
+  };
   app.get("/healthz", (_request, response) => {
     response.json({ status: "ok" });
   });
-  app.get("/api/v1/info", (_request, response) => {
+  app.get("/api/v1/info", readable, (_request, response) => {
     response.json({ name: packageInfo.name, version: packageInfo.version });
   });
-  app.get("/api/v1/nodes", (_request, response) => {
+  app.get("/api/v1/nodes", readable, (_request, response) => {
     response.json({ nodes: registry.list(Date.now()) });
   });
-  app.get("/api/v1/chain", (_request, response) => {
+  app.get("/api/v1/chain", readable, (_request, response) => {
     response.json(chain(Date.now()));
   });
   // The token is checked before the body is read: a client without it cannot make the server parse anything.

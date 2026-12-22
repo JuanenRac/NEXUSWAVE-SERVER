@@ -24,8 +24,43 @@
         "responses": {
           "200": {
             "description": "Success"
+          },
+          "401": {
+            "description": "A read token is configured and it is missing or wrong (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many wrong read tokens from this address (`too_many_attempts`); `Retry-After` gives the seconds to wait",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           }
-        }
+        },
+        "description": "Open by default; needs the bearer read token when the server has one.",
+        "security": [
+          {},
+          {
+            "readToken": []
+          }
+        ]
       }
     },
     "/api/v1/nodes": {
@@ -34,8 +69,43 @@
         "responses": {
           "200": {
             "description": "Success"
+          },
+          "401": {
+            "description": "A read token is configured and it is missing or wrong (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many wrong read tokens from this address (`too_many_attempts`); `Retry-After` gives the seconds to wait",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           }
-        }
+        },
+        "description": "Open by default; needs the bearer read token when the server has one.",
+        "security": [
+          {},
+          {
+            "readToken": []
+          }
+        ]
       }
     },
     "/api/v1/chain": {
@@ -51,8 +121,43 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "A read token is configured and it is missing or wrong (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many wrong read tokens from this address (`too_many_attempts`); `Retry-After` gives the seconds to wait",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           }
-        }
+        },
+        "description": "Open by default; needs the bearer read token when the server has one.",
+        "security": [
+          {},
+          {
+            "readToken": []
+          }
+        ]
       }
     },
     "/api/v1/messages": {
@@ -288,6 +393,10 @@
     },
     "securitySchemes": {
       "ingestToken": {
+        "type": "http",
+        "scheme": "bearer"
+      },
+      "readToken": {
         "type": "http",
         "scheme": "bearer"
       }

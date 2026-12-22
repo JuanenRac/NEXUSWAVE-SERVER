@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- A chain status dated ahead of the server no longer stays for ever: one more than `NEXUSWAVE_CHAIN_MAX_SKEW_MS` (5000) ahead is refused, and one within that margin is kept with the time it arrived, so it expires like the others.
+- Optional read login: with `NEXUSWAVE_READ_TOKEN` set, `/api/v1/info`, `/api/v1/nodes`, `/api/v1/chain` and the event socket need it as a bearer token (`401`, and `429` after too many wrong ones); `/healthz` stays open. Off by default. A server set to listen beyond loopback now accepts the read token instead of `NEXUSWAVE_ALLOW_OPEN_READ=1`. The contract copy was refreshed from NEXUSWAVE-API, whose matching change is needed.
 - The message route limits failed tokens per client address: after `NEXUSWAVE_AUTH_MAX_FAILURES` (10) within `NEXUSWAVE_AUTH_WINDOW_MS` (60000) it answers `429` with `Retry-After` and `{"error":"too_many_attempts"}`; `0` switches the limit off. The contract copy was refreshed from NEXUSWAVE-API, whose matching change is needed.
 - The token is checked before the body is read, so a client without it gets `401` (or `503`) whatever it sends.
 - `NEXUSWAVE_PORT` refuses `0`, and `NEXUSWAVE_INGEST_TOKEN` refuses blanks and characters outside printable ASCII.
