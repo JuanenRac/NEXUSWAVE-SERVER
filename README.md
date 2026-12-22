@@ -31,13 +31,13 @@ GPL-3.0-or-later - see LICENSE
 
 ---
 
-**Where it stands:** version 0.0.2. Beyond the skeleton there are the first pieces of the audio chain, tried only with automated tests and in simulation; the rest of the features below are planned. Nothing has been tried on real hardware.
+**Where it stands:** version 0.0.2. Beyond the skeleton there are the first pieces of the audio chain, optional accounts and updates that are off by default, tried only with automated tests and in simulation; the rest of the features below are planned. Nothing has been tried on real hardware.
 
 ## Overview
 
 NEXUSWAVE is a modular platform of nodes, subsystems and tools to generate, process, distribute, monitor and control analog FM broadcast. It works with MPX baseband; it does not generate or amplify RF.
 
-The point that exposes the API, keeps the state of the nodes and coordinates clients over HTTP, WebSocket and MQTT. It is not a single point of failure for the broadcast: each node keeps working on its own. Today it has health and information routes, a node registry in memory and message validation. It also serves GET /api/v1/chain, the status of the audio chain of each node, fed by what the nodes publish over MQTT or, on request, by simulated nodes; it was not measured on real equipment.
+The point that exposes the API, keeps the state of the nodes and coordinates clients over HTTP, WebSocket and MQTT. It is not a single point of failure for the broadcast: each node keeps working on its own. Today it has health and information routes, a node registry, message validation, optional accounts and updates that are off by default. It also serves GET /api/v1/chain, the status of the audio chain of each node, fed by what the nodes publish over MQTT or, on request, by simulated nodes; it was not measured on real equipment. With a data folder it keeps the node list across restarts and can have accounts (administrator, technician, operator and observer), sessions, a second factor that is off by default, an audit log and encrypted backup and restore; a read token and a login for reading are optional and off by default. It can update itself and Studio from GitHub releases or from a signed package: both ways are off by default and only for the administrator. None of this has been run on a real machine; see docs/ACCOUNTS.md, docs/UPDATES.md and CHANGELOG.md.
 
 ## Screenshots
 
@@ -53,7 +53,7 @@ The point that exposes the API, keeps the state of the nodes and coordinates cli
 
 | Area | State | What it means here |
 |---|---|---|
-| Software | 🟠 | Partly written: the audio chain status is done and tried in simulation; the rest of the planned features are not written. |
+| Software | 🟠 | Partly written: the audio chain status, the read token, accounts and updates are written and tried only with tests and in simulation; other planned features are not written. |
 | Tests | 🟠 | Automated tests with synthetic data and stand-ins; no real equipment, no real broker and no browser. |
 | Hardware | 🔴 | Nothing has run on real hardware. |
 | Documentation | 🟠 | Eight READMEs and first notes; it will grow with the code. |
@@ -62,7 +62,7 @@ The point that exposes the API, keeps the state of the nodes and coordinates cli
 
 - Node registry and state from HTTP and MQTT
 - Live events over WebSocket
-- Authentication and roles (not written yet)
+- Optional accounts with roles, second factor, audit log and encrypted backup
 
 ## Architecture
 

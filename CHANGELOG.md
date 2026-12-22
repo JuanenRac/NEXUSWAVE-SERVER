@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- README (eight languages): say what the server keeps, the accounts, roles, optional second factor, audit log, encrypted backup, read token and the updates that are off by default, and that none of it has been run on a real machine.
 - Accounts, kept in the data folder (`NEXUSWAVE_DATA_DIR`, `docs/ACCOUNTS.md`): the roles administrator, technician, operator and observer, sessions, an optional second factor (TOTP, off by default), and `NEXUSWAVE_REQUIRE_LOGIN` to ask for an account on the reads (off by default). Passwords are kept as scrypt hashes and the second factor secrets encrypted. The update routes take an administrator account as well as the administrator token.
 - Persistent audit log of sign-ins and administration actions (`GET /api/v1/audit`).
 - Encrypted backup and restore of the accounts and the node list.

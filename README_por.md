@@ -31,13 +31,13 @@ GPL-3.0-or-later - see LICENSE
 
 ---
 
-**Ponto da situação:** versão 0.0.2. Para além do esqueleto, existem as primeiras peças da cadeia de áudio, experimentadas apenas com testes automáticos e em simulação; as restantes funções descritas abaixo estão previstas. Nada foi experimentado em hardware real.
+**Ponto da situação:** versão 0.0.2. Além do esqueleto há as primeiras peças da cadeia de áudio, contas opcionais e atualizações desligadas por predefinição, experimentadas apenas com testes automáticos e em simulação; as restantes funções abaixo estão previstas. Nada foi experimentado em hardware real.
 
 ## Resumo
 
 O NEXUSWAVE é uma plataforma modular de nós, subsistemas e ferramentas para gerar, processar, distribuir, supervisionar e controlar a radiodifusão FM analógica. Trabalha com MPX em banda base; não gera nem amplifica RF.
 
-O ponto que expõe a API, guarda o estado dos nós e coordena clientes por HTTP, WebSocket e MQTT. Não é um ponto único de falha da emissão: cada nó continua a funcionar sozinho. Hoje tem rotas de saúde e informação, um registo de nós em memória e validação de mensagens. Serve também GET /api/v1/chain, o estado da cadeia de áudio de cada nó, alimentado pelo que os nós publicam por MQTT ou, a pedido, por nós simulados; não foi medido em equipamento real.
+O ponto que expõe a API, guarda o estado dos nós e coordena clientes por HTTP, WebSocket e MQTT. Não é um ponto único de falha da emissão: cada nó continua a funcionar sozinho. Hoje tem rotas de saúde e informação, um registo de nós, validação de mensagens, contas opcionais e atualizações desligadas por predefinição. Serve também GET /api/v1/chain, o estado da cadeia de áudio de cada nó, alimentado pelo que os nós publicam por MQTT ou, a pedido, por nós simulados; não foi medido em equipamento real. Com uma pasta de dados conserva a lista de nós entre reinícios e pode ter contas (administrador, técnico, operador e observador), sessões, um segundo fator desligado por predefinição, um registo de auditoria e cópia e reposição cifradas; o token de leitura e o início de sessão para ler são opcionais e estão desligados por predefinição. Pode atualizar-se a si próprio e ao Studio a partir das releases do GitHub ou de um pacote assinado: as duas vias estão desligadas por predefinição e são só para o administrador. Nada disto foi executado numa máquina real; ver docs/ACCOUNTS.md, docs/UPDATES.md e CHANGELOG.md.
 
 ## Capturas de ecrã
 
@@ -53,7 +53,7 @@ O ponto que expõe a API, guarda o estado dos nós e coordena clientes por HTTP,
 
 | Área | Estado | O que significa aqui |
 |---|---|---|
-| Software | 🟠 | Escrito em parte: o estado da cadeia de áudio está feito e experimentado em simulação; as restantes funções previstas não estão escritas. |
+| Software | 🟠 | Escrito em parte: o estado da cadeia de áudio, o token de leitura, as contas e as atualizações estão escritos e experimentados apenas com testes e em simulação; outras funções previstas não estão escritas. |
 | Testes | 🟠 | Testes automáticos com dados sintéticos e dobles; sem equipamento real, sem broker real e sem navegador. |
 | Hardware | 🔴 | Nada correu em hardware real. |
 | Documentação | 🟠 | Oito README e primeiras notas; crescerá com o código. |
@@ -62,7 +62,7 @@ O ponto que expõe a API, guarda o estado dos nós e coordena clientes por HTTP,
 
 - Registo e estado dos nós por HTTP e MQTT
 - Eventos em direto por WebSocket
-- Autenticação e funções (ainda por escrever)
+- Contas opcionais com funções, segundo fator, registo de auditoria e cópia de segurança cifrada
 
 ## Arquitetura
 

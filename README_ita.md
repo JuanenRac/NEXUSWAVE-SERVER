@@ -31,13 +31,13 @@ GPL-3.0-or-later - see LICENSE
 
 ---
 
-**A che punto è:** versione 0.0.2. Oltre allo scheletro ci sono i primi pezzi della catena audio, provati solo con test automatici e in simulazione; le altre funzioni descritte sotto sono previste. Nulla è stato provato su hardware reale.
+**A che punto è:** versione 0.0.2. Oltre allo scheletro ci sono i primi pezzi della catena audio, account facoltativi e aggiornamenti disattivati per impostazione predefinita, provati solo con test automatici e in simulazione; le altre funzioni qui sotto sono previste. Nulla è stato provato su hardware reale.
 
 ## Panoramica
 
 NEXUSWAVE è una piattaforma modulare di nodi, sottosistemi e strumenti per generare, elaborare, distribuire, sorvegliare e controllare la radiodiffusione FM analogica. Lavora con MPX in banda base; non genera né amplifica RF.
 
-Il punto che espone l'API, mantiene lo stato dei nodi e coordina i client via HTTP, WebSocket e MQTT. Non è un punto singolo di guasto della trasmissione: ogni nodo continua da solo. Oggi ha rotte di stato e informazioni, un registro dei nodi in memoria e la validazione dei messaggi. Serve anche GET /api/v1/chain, lo stato della catena audio di ogni nodo, alimentato da ciò che i nodi pubblicano via MQTT o, su richiesta, da nodi simulati; non è stato misurato su apparecchi reali.
+Il punto che espone l'API, mantiene lo stato dei nodi e coordina i client via HTTP, WebSocket e MQTT. Non è un punto singolo di guasto della trasmissione: ogni nodo continua da solo. Oggi ha rotte di stato e informazioni, un registro dei nodi, la validazione dei messaggi, account facoltativi e aggiornamenti disattivati per impostazione predefinita. Serve anche GET /api/v1/chain, lo stato della catena audio di ogni nodo, alimentato da ciò che i nodi pubblicano via MQTT o, su richiesta, da nodi simulati; non è stato misurato su apparecchi reali. Con una cartella dati conserva l'elenco dei nodi tra i riavvii e può avere account (amministratore, tecnico, operatore e osservatore), sessioni, un secondo fattore disattivato per impostazione predefinita, un registro di audit e backup e ripristino cifrati; il token di lettura e l'accesso per leggere sono facoltativi e disattivati per impostazione predefinita. Può aggiornare se stesso e Studio dalle release di GitHub o da un pacchetto firmato: entrambe le vie sono disattivate per impostazione predefinita e riservate all'amministratore. Nulla di ciò è stato eseguito su una macchina reale; vedi docs/ACCOUNTS.md, docs/UPDATES.md e CHANGELOG.md.
 
 ## Schermate
 
@@ -53,7 +53,7 @@ Il punto che espone l'API, mantiene lo stato dei nodi e coordina i client via HT
 
 | Area | Stato | Cosa significa |
 |---|---|---|
-| Software | 🟠 | Scritto in parte: lo stato della catena audio è fatto e provato in simulazione; le altre funzioni previste non sono scritte. |
+| Software | 🟠 | Scritto in parte: lo stato della catena audio, il token di lettura, gli account e gli aggiornamenti sono scritti e provati solo con test e in simulazione; altre funzioni previste non sono scritte. |
 | Test | 🟠 | Test automatici con dati sintetici e sostituti; nessun apparecchio reale, nessun broker reale e nessun browser. |
 | Hardware | 🔴 | Nulla è stato eseguito su hardware reale. |
 | Documentazione | 🟠 | Otto README e prime note; crescerà con il codice. |
@@ -62,7 +62,7 @@ Il punto che espone l'API, mantiene lo stato dei nodi e coordina i client via HT
 
 - Registro e stato dei nodi via HTTP e MQTT
 - Eventi in tempo reale via WebSocket
-- Autenticazione e ruoli (non ancora scritti)
+- Account facoltativi con ruoli, secondo fattore, registro di audit e backup cifrato
 
 ## Architettura
 
