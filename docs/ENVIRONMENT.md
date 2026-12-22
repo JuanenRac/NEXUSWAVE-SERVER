@@ -1,6 +1,10 @@
 # Environment
 
-See `.env.example`. The server listens on loopback unless told otherwise, and then needs `NEXUSWAVE_ALLOW_OPEN_READ=1` because reading has no login yet.
+See `.env.example`. The server listens on loopback unless told otherwise, and then needs `NEXUSWAVE_READ_TOKEN` or, to leave reading open to anyone who reaches it, `NEXUSWAVE_ALLOW_OPEN_READ=1`.
+
+## Read login
+
+It is off by default. With `NEXUSWAVE_READ_TOKEN` set (24 characters or more, different from the ingest token), `/api/v1/info`, `/api/v1/nodes`, `/api/v1/chain` and the WebSocket need `Authorization: Bearer <token>`; `/healthz` stays open. A wrong token counts towards the same limit as below, in a count of its own; a request without the header is refused and not counted. NEXUSWAVE-STUDIO and the clients of NEXUSWAVE-SDK do not send this header by themselves: they need a proxy that adds it (or, in TypeScript, a `fetcher` that does), and a browser cannot add it to a WebSocket. The token travels in clear over HTTP.
 
 ## Failed attempts
 

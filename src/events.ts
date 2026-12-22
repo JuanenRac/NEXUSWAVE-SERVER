@@ -3,6 +3,7 @@
 
 import type { Server } from "node:http";
 import { WebSocket, WebSocketServer } from "ws";
+import { ReadGuard } from "./access";
 
 /** The clients only listen: a message from one of them has no use, so only a very small one is taken. */
 export const EVENTS_MAX_PAYLOAD_BYTES = 1024;
@@ -20,12 +21,17 @@ export function mayReadEvents(url: string | undefined, origin: string | undefine
 }
 
 /** Serves /api/v1/events on the HTTP server and returns the function that sends the state to every client. */
-export function attachEvents(server: Server, state: () => string, maxClients: number): () => void {
+export function attachEvents(server: Server, state: () => string, maxClients: number, reads: ReadGuard = new ReadGuard()): () => void {
   const sockets = new WebSocketServer({ noServer: true, maxPayload: EVENTS_MAX_PAYLOAD_BYTES });
   server.on("upgrade", (request, socket, head) => {
     // Without a listener, a connection reset here would end the process.
     socket.on("error", () => socket.destroy());
     if (!mayReadEvents(request.url, request.headers.origin, request.headers.host) || sockets.clients.size >= maxClients) {
+      socket.destroy();
+      return;
+    }
+    // The event socket sends the same node list as the read route, so it asks for the same token.
+    if (reads.check(request.headers.authorization, request.socket.remoteAddress ?? "").status !== 200) {
       socket.destroy();
       return;
     }

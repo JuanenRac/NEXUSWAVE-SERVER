@@ -59,6 +59,8 @@ export const CHAIN_TOPIC_FILTER = "nexuswave/+/chain";
 export const CHAIN_QOS = 1;
 /** A node whose status is older than this is dropped from the answer (the default of the contract is 10 s). */
 export const CHAIN_STALE_MS = 10_000;
+/** How far ahead of the server the clock of a node may be before its status is refused. */
+export const CHAIN_MAX_SKEW_MS = 5000;
 
 const CHAIN_TOPIC = /^nexuswave\/([a-z0-9][a-z0-9-]{0,62})\/chain$/;
 const NODE_ID = /^[a-z0-9][a-z0-9-]{0,62}$/;
@@ -98,13 +100,15 @@ export function parseChainNode(value: unknown): ChainNode | null {
 /**
  * The status of the chain as the nodes publish it over MQTT: the last valid message of each node. A message is taken only when
  * its topic is nexuswave/<node>/chain, its payload follows ChainNode and its node_id is the one of the topic; an empty retained
- * payload (the way a broker clears a retained message) removes the node. The answer leaves out nodes older than staleMs and is
- * never marked as simulated. The moment is a parameter so that tests are deterministic; nothing here opens a connection.
+ * payload (the way a broker clears a retained message) removes the node. A status dated later than maxSkewMs after the moment it
+ * arrives is refused; one dated ahead within that margin is stored with the moment of arrival, so that it expires like any other.
+ * The answer leaves out nodes older than staleMs and is never marked as simulated. The moment is a parameter so that tests are deterministic; nothing here opens a connection.
  */
 export class ChainFeed {
-  private readonly nodes = new Map<string, ChainNode>();
+  /** `reportedMs` is the time the node wrote, which orders its messages; `node.updated_ms` is never later than the arrival. */
+  private readonly nodes = new Map<string, { node: ChainNode; reportedMs: number }>();
 
-  constructor(private readonly staleMs: number = CHAIN_STALE_MS) {}
+  constructor(private readonly staleMs: number = CHAIN_STALE_MS, private readonly maxSkewMs: number = CHAIN_MAX_SKEW_MS) {}
 
   /** True when the topic is the chain topic of a node (the message is for this feed, whatever its payload). */
   accepts(topic: string): boolean {
@@ -112,7 +116,7 @@ export class ChainFeed {
   }
 
   /** Takes one message; returns true when it changed what the feed knows. */
-  handle(topic: string, payload: Uint8Array): boolean {
+  handle(topic: string, payload: Uint8Array, nowMs: number = Date.now()): boolean {
     const match = CHAIN_TOPIC.exec(topic);
     if (match === null) return false;
     const id = match[1];
@@ -126,18 +130,22 @@ export class ChainFeed {
     }
     const node = parseChainNode(value);
     if (node === null || node.node_id !== id) return false;
+    const latest = nowMs + this.maxSkewMs;
+    if (node.updated_ms > latest) return false;
     const known = this.nodes.get(id);
-    // An older status that arrives late does not replace a newer one.
-    if (known !== undefined && node.updated_ms < known.updated_ms) return false;
+    // An older status that arrives late does not replace a newer one, unless the newer one is now ahead of a clock set back.
+    if (known !== undefined && node.updated_ms < known.reportedMs && known.reportedMs <= latest) return false;
     if (known === undefined && this.nodes.size >= MAX_NODES) return false;
-    this.nodes.set(id, node);
+    this.nodes.set(id, { node: { ...node, updated_ms: Math.min(node.updated_ms, nowMs) }, reportedMs: node.updated_ms });
     return true;
   }
 
   /** The source for GET /api/v1/chain. */
   readonly source: ChainSource = (nowMs) => {
     const nodes = [...this.nodes.values()]
-      .filter((node) => nowMs - node.updated_ms <= this.staleMs)
+      // A status that is ahead again because the clock of the server was set back is left out too.
+      .filter(({ node, reportedMs }) => nowMs - node.updated_ms <= this.staleMs && reportedMs - nowMs <= this.maxSkewMs)
+      .map(({ node }) => node)
       .sort((a, b) => (a.node_id < b.node_id ? -1 : a.node_id > b.node_id ? 1 : 0));
     return { simulated: false, nodes };
   };
