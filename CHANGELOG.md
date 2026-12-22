@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Edge tests of the chain status (`tests/chain_edges.test.ts`): the level at zero dBFS and above it, the clock drift and the counters (largest safe integer, one more, fractions, not-a-number, wrong types), the PI and the PS at their lengths, the limiter flags, closed objects at every level, node ids of 63 and 64 characters, topics with a missing, extra or upper-case segment, a payload of exactly 4096 bytes and one more (counted in bytes), hostile bytes, a status of the same moment, an empty payload on a node never seen, the stale time to the millisecond, the sort order of the ids, and the registry at its online and node limits. No production code changed.
+
 - `NEXUSWAVE_PORT` and `NEXUSWAVE_CHAIN_STALE_MS` accept plain decimal digits only. Before, the text went through `Number()`, so a blank value became port 0 (a random port) and `0x1F90` or `1e4` were read as numbers; they now fail at start with the usual message. Values that were plain digits are unaffected. Tests in `tests/config_numbers.test.ts`.
 
 - Hardening tests (`tests/hardening.test.ts`): a node named like a property every object has (`constructor`, `tostring`) is an ordinary node and no prototype changes; `__proto__` is not a valid node id and a `__proto__` key in a message body is refused as an unknown key; the bearer token must match whole (scheme case, spacing, a character more or less); a chain status with an infinite number (`1e999`), a level above zero or an integer beyond the safe range is dropped. These guard behaviour that was already correct; no code changed.
