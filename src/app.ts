@@ -1,7 +1,7 @@
 // NEXUSWAVE-SERVER - HTTP routes.
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 
-import express, { type Express } from "express";
+import express, { type Express, type NextFunction, type Request, type Response } from "express";
 import { timingSafeEqual } from "node:crypto";
 import { parseEnvelope } from "./contracts";
 import { noChain, type ChainSource } from "./chain";
@@ -45,6 +45,16 @@ export function createApp(registry: NodeRegistry, ingestToken: string | null, on
     }
     onChange();
     response.status(202).json({ accepted: message.msg_id });
+  });
+  // The errors of the body parser, with the typed codes of the contract.
+  app.use((error: { type?: string }, _request: Request, response: Response, next: NextFunction) => {
+    if (error.type === "entity.too.large") {
+      response.status(413).json({ error: "payload_too_large" });
+    } else if (error.type === "entity.parse.failed") {
+      response.status(400).json({ error: "invalid_json" });
+    } else {
+      next(error);
+    }
   });
   return app;
 }

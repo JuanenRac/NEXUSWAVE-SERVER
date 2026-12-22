@@ -91,5 +91,6 @@ test("every status the message route answers is declared in the OpenAPI contract
   await probe(token, "Bearer wrong", message);
   await probe(token, `Bearer ${token}`, { ...message, source: "Bad/Name" });
   await probe(token, `Bearer ${token}`, message);
+  await probe(token, `Bearer ${token}`, { ...message, payload: { filler: "x".repeat(70 * 1024) } });
   assert.deepEqual([...seen].sort(), declared);
 });

@@ -78,13 +78,44 @@
             "description": "Accepted"
           },
           "400": {
-            "description": "Rejected by the contract"
+            "description": "Rejected by the contract (`rejected`), or the body is not valid JSON (`invalid_json`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           },
           "401": {
-            "description": "Wrong token"
+            "description": "Wrong token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body is over 64 KiB (`payload_too_large`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           },
           "503": {
-            "description": "Ingest is not configured"
+            "description": "Ingest is not configured",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           }
         }
       }
@@ -92,6 +123,26 @@
   },
   "components": {
     "schemas": {
+      "ErrorBody": {
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "error": {
+            "type": "string",
+            "enum": [
+              "ingest_disabled",
+              "unauthorized",
+              "rejected",
+              "invalid_json",
+              "payload_too_large"
+            ],
+            "description": "Typed code of the error."
+          }
+        }
+      },
       "ChainStatus": {
         "type": "object",
         "required": [
