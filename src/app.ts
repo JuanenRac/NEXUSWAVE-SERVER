@@ -11,8 +11,19 @@ import { MESSAGE_MAX_BYTES, parseEnvelope } from "./contracts";
 import { noChain, type ChainSource } from "./chain";
 import { FailureLimiter } from "./limiter";
 import type { NodeRegistry } from "./registry";
+import { Logbook } from "./system/logbook";
+import { registerSystemRoutes, type SystemOptions } from "./system/routes";
 import { registerUpdateRoutes, type UpdateOptions } from "./update/routes";
 import packageInfo from "../package.json" with { type: "json" };
+
+/** Without the facts of a running server: nothing to report but the machine, and no restart. */
+const noSystem = (): SystemOptions => ({
+  dataDir: null,
+  logbook: new Logbook(),
+  health: () => ({ storage: "off", mqtt: "off", updates: "off", restart: false }),
+  settings: {},
+  restart: null,
+});
 
 export function createApp(
   registry: NodeRegistry,
@@ -24,6 +35,7 @@ export function createApp(
   updates?: UpdateOptions,
   accounts: Accounts = { users: null, sessions: new Sessions(), audit: new AuditLog() },
   onRestore: () => void = () => {},
+  system: SystemOptions = noSystem(),
 ): Express {
   const app = express();
   app.disable("x-powered-by");
@@ -90,6 +102,7 @@ export function createApp(
     },
     limiter: new FailureLimiter(),
   });
+  registerSystemRoutes(app, system, accounts, adminToken, registry);
   // The errors of the body parser, with the typed codes of the contract; no error answers with a stack trace.
   app.use((error: { type?: string; status?: number }, _request: Request, response: Response, next: NextFunction) => {
     if (error.type === "entity.too.large") {

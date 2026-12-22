@@ -13,17 +13,21 @@ import { Sessions } from "./accounts/sessions";
 import { Users } from "./accounts/users";
 import { createApp } from "./app";
 import { ChainFeed, connectChainFeed, noChain, simulatedChainFrom } from "./chain";
-import { loadConfig } from "./config";
+import { loadConfig, publicSettings } from "./config";
 import { readEnvelope } from "./contracts";
 import { attachEvents } from "./events";
 import { FailureLimiter } from "./limiter";
 import { NodeRegistry, parseNodes } from "./registry";
 import { DataDir } from "./storage";
+import { Logbook } from "./system/logbook";
+import type { Health } from "./system/routes";
 import type { UpdateBackend } from "./maintenance/engine";
 import { HelperClient } from "./maintenance/service";
 import { simulatedEngine } from "./update/simulator";
 
 const config = loadConfig(process.env);
+const logbook = new Logbook([config.ingestToken, config.readToken, config.adminToken]);
+logbook.capture();
 const registry = new NodeRegistry();
 // Nodes, accounts and the audit log survive a restart when there is a data folder.
 const folder = config.dataDir === null ? null : await DataDir.open(config.dataDir);
@@ -64,15 +68,41 @@ let updater: UpdateBackend | null = null;
 if (config.update === "helper") updater = new HelperClient(config.maintSocket);
 if (config.update === "simulate") updater = (await simulatedEngine(await mkdtemp(join(tmpdir(), "nexuswave-update-")))).engine;
 const updates = { adminToken: config.adminToken, backend: updater, limiter: new FailureLimiter(config.authMaxFailures, config.authWindowMs) };
+// The service manager starts the server again when it ends with an error code, so a restart is only that.
+const RESTART_EXIT = 75;
+const restart = (): void => {
+  console.log("restarting on request");
+  void save()
+    .catch((error: unknown) => console.error(error))
+    .finally(() => process.exit(RESTART_EXIT));
+};
+let mqttUp = false;
+const system = {
+  dataDir: config.dataDir,
+  logbook,
+  health: (): Health => ({
+    storage: folder === null ? "off" : "on",
+    mqtt: config.mqttUrl === null ? "off" : mqttUp ? "connected" : "disconnected",
+    updates: config.update,
+    restart: config.restart,
+  }),
+  settings: publicSettings(config),
+  restart: config.restart ? restart : null,
+};
 const server = createServer(createApp(registry, config.ingestToken, () => broadcast(), chainSource, limiter, reads, updates, accounts, () =>
   void save().catch((error: unknown) => console.error(error)),
+  system,
 ));
 broadcast = attachEvents(server, state, config.eventsMaxClients, reads);
 trustProxy(server, config.trustedProxy);
 
 if (config.mqttUrl !== null) {
   const broker = connect(config.mqttUrl);
-  broker.on("connect", () => broker.subscribe("nexuswave/+/#"));
+  broker.on("connect", () => {
+    mqttUp = true;
+    broker.subscribe("nexuswave/+/#");
+  });
+  broker.on("close", () => (mqttUp = false));
   broker.on("error", (error) => console.error("MQTT:", error.message));
   if (!config.simulateChain) connectChainFeed(broker, chainFeed);
   broker.on("message", (topic, data) => {

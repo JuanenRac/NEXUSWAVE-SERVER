@@ -27,6 +27,10 @@
 | GET | `/api/v1/audit` | administrator or technician: who did what, newest first |
 | POST | `/api/v1/backup` | administrator, with a passphrase: accounts and nodes, encrypted |
 | POST | `/api/v1/restore` | administrator: puts a backup in place and signs everybody out |
+| GET | `/api/v1/system` | administrator or technician: version, uptime, machine figures and health |
+| GET | `/api/v1/system/logs` | administrator or technician: the last lines of the server (`limit`, 1 to 1000) |
+| GET | `/api/v1/system/diagnostics` | administrator or technician: a diagnostics file without secrets, account names or addresses |
+| POST | `/api/v1/system/restart` | administrator, with `confirm` = `restart`; off unless `NEXUSWAVE_RESTART=1` |
 | WebSocket | `/api/v1/events` | same host, and the header `Authorization: Bearer NEXUSWAVE_READ_TOKEN` when it is set; sends the node list; at most `NEXUSWAVE_EVENTS_MAX_CLIENTS` clients, which only listen |
 
 "Administrator" means a signed in account with that role, or the bearer `NEXUSWAVE_ADMIN_TOKEN`. When reading needs a login, a session token serves as well as the read token. See [ACCOUNTS.md](ACCOUNTS.md).
