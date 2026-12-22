@@ -3,6 +3,10 @@
 ## [Unreleased]
 
 - README (eight languages): say what the server keeps, the accounts, roles, optional second factor, audit log, encrypted backup, read token and the updates that are off by default, and that none of it has been run on a real machine.
+- The default port of the server is now 18190 (it was 18090, which another program of the same machine uses). A server set up with `NEXUSWAVE_PORT` is not affected; clients that write the port have to follow.
+- HTTPS front for an installation (`dist/web.mjs`, `nexuswave-web.service`, port 18543): serves Studio and passes the API and the event socket to the server. With `NEXUSWAVE_TRUSTED_PROXY` (off by default) the server takes the address of the client from that front, so the limit of failed attempts and the audit log see each client. `docs/DEPLOY.md`.
+- The installer checks the machine before changing anything, `--plan` shows every check, command, setting and unit, and it makes a self-signed certificate, and an administrator token (never printed); an installation requires signing in to read, and `--node` names another Node.js; the server unit has a data folder (`/var/lib/nexuswave`). A workflow tries it on a throwaway Linux machine; it has not been run on real arm64 hardware.
+- The release build also makes `nexuswave-deploy-<version>.tgz` (the installer), and `tools/release_sign.mjs` checks and signs a built package on the computer of the maintainer.
 - Accounts, kept in the data folder (`NEXUSWAVE_DATA_DIR`, `docs/ACCOUNTS.md`): the roles administrator, technician, operator and observer, sessions, an optional second factor (TOTP, off by default), and `NEXUSWAVE_REQUIRE_LOGIN` to ask for an account on the reads (off by default). Passwords are kept as scrypt hashes and the second factor secrets encrypted. The update routes take an administrator account as well as the administrator token.
 - Persistent audit log of sign-ins and administration actions (`GET /api/v1/audit`).
 - Encrypted backup and restore of the accounts and the node list.

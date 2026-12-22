@@ -17,14 +17,7 @@ When the dependencies of the server changed, installing runs `npm ci`, which nee
 
 ## First installation
 
-On a Linux machine with systemd and Node.js 22 or later in `/usr/bin/node`, with the packages of a release checked against their `SHA256SUMS`:
-
-```
-./deploy/install.sh --plan --server nexuswave-server-X.Y.Z.tgz --studio nexuswave-studio-X.Y.Z.tgz
-sudo ./deploy/install.sh --server nexuswave-server-X.Y.Z.tgz --studio nexuswave-studio-X.Y.Z.tgz
-```
-
-The first line only says what would be done. Serving Studio is left to you: point nginx at `/opt/nexuswave/studio/current/dist`, with the file of NEXUSWAVE-STUDIO (`nginx/default.conf.template`) as the model.
+See [DEPLOY.md](DEPLOY.md).
 
 ## Signing a release
 
@@ -35,7 +28,7 @@ node tools/sign_package.mjs --new-key /path/outside/nexuswave-release.pem
 node tools/sign_package.mjs --key /path/outside/nexuswave-release.pem nexuswave-server-X.Y.Z.tgz
 ```
 
-The first line is run once and prints the public key for the machine. The second writes `nexuswave-server-X.Y.Z.tgz.sig.json`; attach it to the GitHub release beside the package, or upload both files in Studio. A release without that file is not installed.
+The first line is run once and prints the public key for the machine. The second writes `nexuswave-server-X.Y.Z.tgz.sig.json` (for a release, [DEPLOY.md](DEPLOY.md) has the step that does it); attach it to the GitHub release beside the package, or upload both files in Studio. A release without that file is not installed.
 
 ## Switching it on
 
@@ -54,7 +47,7 @@ NEXUSWAVE_MAINT_GITHUB=1
 NEXUSWAVE_MAINT_PACKAGE=1
 ```
 
-Then `sudo systemctl restart nexuswave-maintenance nexuswave-server`. The token travels in clear over HTTP: use Studio from the machine itself or behind HTTPS.
+Then `sudo systemctl restart nexuswave-maintenance nexuswave-server`. The token travels in clear over HTTP: use Studio from the machine itself or over the HTTPS front of the installer.
 
 | Setting of the helper | Default | Meaning |
 |---|---|---|

@@ -14,6 +14,21 @@ The data folder, the accounts, the second factor, the audit log and backup are i
 
 Off by default; see [UPDATES.md](UPDATES.md).
 
+## HTTPS front
+
+Used by an installation ([DEPLOY.md](DEPLOY.md)); `dist/web.mjs` serves Studio and passes `/api` and `/healthz` to the server.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `NEXUSWAVE_WEB_HOST` | `127.0.0.1` | the address it listens on |
+| `NEXUSWAVE_WEB_PORT` | `18543` | its port |
+| `NEXUSWAVE_WEB_UPSTREAM` | `http://127.0.0.1:18190` | the server |
+| `NEXUSWAVE_WEB_ROOT` | `/opt/nexuswave/studio/current/dist` | the files of Studio |
+| `NEXUSWAVE_WEB_CERT`, `NEXUSWAVE_WEB_KEY` | the credentials of the service | certificate and key |
+| `NEXUSWAVE_WEB_SOURCE` | empty | local address of its connections to the server |
+
+`NEXUSWAVE_TRUSTED_PROXY` is a setting of the server, empty by default: the loopback address of a proxy of the same machine. A connection from that address, and no other, may name the client in `x-real-ip`, which the limit of failed attempts and the audit log then use. The HTTPS front sends it; an installation sets both to `127.0.0.2`.
+
 ## Failed attempts
 
 The message route counts the failed tokens of each client address. At `NEXUSWAVE_AUTH_MAX_FAILURES` (10) within `NEXUSWAVE_AUTH_WINDOW_MS` (60000) that address gets `429` until the window ends, with a right token too; `0` switches the limit off. Clients behind one proxy or one address translator share the count. The count is kept in memory.

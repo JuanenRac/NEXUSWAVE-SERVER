@@ -2,7 +2,7 @@
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 
 import express, { type Express, type NextFunction, type Request, type Response } from "express";
-import { ReadGuard, sameText } from "./access";
+import { clientAddress, ReadGuard, sameText } from "./access";
 import { AuditLog } from "./accounts/audit";
 import type { Accounts } from "./accounts/guard";
 import { registerAccountRoutes } from "./accounts/routes";
@@ -29,7 +29,7 @@ export function createApp(
   app.disable("x-powered-by");
   // The liveness route is the only read that never asks for the token.
   const readable = (request: Request, response: Response, next: NextFunction): void => {
-    const verdict = reads.check(request.headers.authorization, request.socket.remoteAddress ?? "");
+    const verdict = reads.check(request.headers.authorization, clientAddress(request));
     if (verdict.status === 200) {
       next();
     } else if (verdict.status === 429) {
@@ -56,7 +56,7 @@ export function createApp(
       response.status(503).json({ error: "ingest_disabled" });
       return;
     }
-    const client = request.socket.remoteAddress ?? "";
+    const client = clientAddress(request);
     const waitMs = limiter.retryAfterMs(client);
     if (waitMs > 0) {
       response.set("retry-after", String(Math.ceil(waitMs / 1000))).status(429).json({ error: "too_many_attempts" });

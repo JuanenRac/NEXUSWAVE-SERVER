@@ -1,0 +1,24 @@
+# NEXUSWAVE - Studio and the API over HTTPS, in front of the server. Settings in /opt/nexuswave/etc/web.env.
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
+[Unit]
+Description=NEXUSWAVE web (HTTPS)
+After=network-online.target nexuswave-server.service
+Wants=network-online.target
+
+[Service]
+DynamicUser=true
+EnvironmentFile=/opt/nexuswave/etc/web.env
+# The key stays readable by root only; systemd hands a copy to this service.
+LoadCredential=tls.crt:/opt/nexuswave/etc/tls/server.crt
+LoadCredential=tls.key:/opt/nexuswave/etc/tls/server.key
+ExecStart=/usr/bin/node /opt/nexuswave/web/web.mjs
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+
+[Install]
+WantedBy=multi-user.target

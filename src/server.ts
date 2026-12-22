@@ -6,7 +6,7 @@ import { mkdtemp } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ReadGuard } from "./access";
+import { ReadGuard, trustProxy } from "./access";
 import { AuditLog } from "./accounts/audit";
 import { signedIn, type Accounts } from "./accounts/guard";
 import { Sessions } from "./accounts/sessions";
@@ -68,6 +68,7 @@ const server = createServer(createApp(registry, config.ingestToken, () => broadc
   void save().catch((error: unknown) => console.error(error)),
 ));
 broadcast = attachEvents(server, state, config.eventsMaxClients, reads);
+trustProxy(server, config.trustedProxy);
 
 if (config.mqttUrl !== null) {
   const broker = connect(config.mqttUrl);
