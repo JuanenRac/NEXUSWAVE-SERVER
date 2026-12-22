@@ -11,6 +11,7 @@ import { test } from "node:test";
 import { ReadGuard } from "../src/access";
 import { AuditLog } from "../src/accounts/audit";
 import { signedIn, type Accounts } from "../src/accounts/guard";
+import { newRecoveryCodes } from "../src/accounts/recovery";
 import { Sessions } from "../src/accounts/sessions";
 import { base32Decode, base32Encode, codeAt, matchCode } from "../src/accounts/totp";
 import { Users } from "../src/accounts/users";
@@ -127,6 +128,32 @@ test("the codes are those of RFC 6238", () => {
   assert.equal(matchCode(secret, "287082", 59_000), 1);
   assert.equal(matchCode(secret, "287082", 59_000, 1), null);
   assert.equal(matchCode(secret, "287082", 200_000), null);
+});
+
+test("recovery codes are answered once, sign in once, are renewed with the password and limited", async () => {
+  await withServer(await open(await folder()), async (call) => {
+    await make(call, "root", "admin");
+    const first = (await login(call, "root")).body;
+    assert.deepEqual((await call("POST", "/api/v1/me/2fa/recovery", first.token, { password: pass })).body, { error: "not_on" });
+    const { secret } = (await call("POST", "/api/v1/me/2fa", first.token, { password: pass })).body;
+    const confirmed = await call("POST", "/api/v1/me/2fa/confirm", first.token, { code: codeAt(secret, Math.floor(Date.now() / 30_000)) });
+    const codes = confirmed.body.recovery_codes as string[];
+    assert.equal(codes.length, 10);
+    const used = (await login(call, "root", pass, codes[0])).body;
+    assert.equal(used.recovery_codes_left, 9);
+    assert.equal((await login(call, "root", pass, codes[0])).status, 401, "already used");
+    assert.equal((await call("GET", "/api/v1/me", used.token)).body.recovery_codes_left, 9);
+    assert.equal((await call("POST", "/api/v1/me/2fa/recovery", used.token, { password: "a wrong password!" })).status, 403);
+    const next = (await call("POST", "/api/v1/me/2fa/recovery", used.token, { password: pass })).body.recovery_codes as string[];
+    assert.equal((await login(call, "root", pass, codes[1])).status, 401, "replaced");
+    const audit = JSON.stringify((await call("GET", "/api/v1/audit", used.token)).body);
+    assert.ok(audit.includes("recovery code used") && audit.includes("recovery codes renewed"));
+    assert.ok(!audit.includes(codes[0]) && !audit.includes(next[0]));
+    let last = 0;
+    for (const wrong of newRecoveryCodes()) last = (await login(call, "root", pass, wrong)).status;
+    assert.equal(last, 429);
+    assert.equal((await login(call, "root", pass, next[0])).status, 429, "held back even with a good code");
+  });
 });
 
 test("the second factor is off until a code confirms it, a code works once and the secret is sealed", async () => {

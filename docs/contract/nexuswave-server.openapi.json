@@ -751,7 +751,7 @@
     },
     "/api/v1/login": {
       "post": {
-        "summary": "Sign in; answers a session token, the role and whether a second factor is on",
+        "summary": "Sign in; `code` is that of the authenticator application or a recovery code; answers a session token, the role, whether a second factor is on and, after a recovery code, `recovery_codes_left`",
         "requestBody": {
           "required": true,
           "content": {
@@ -861,7 +861,7 @@
     },
     "/api/v1/me": {
       "get": {
-        "summary": "The own account",
+        "summary": "The own account, with `recovery_codes_left`",
         "security": [
           {
             "session": []
@@ -1092,7 +1092,7 @@
         },
         "responses": {
           "200": {
-            "description": "Success"
+            "description": "Success: `recovery_codes`, shown only now"
           },
           "400": {
             "description": "Wrong code (`wrong_code`)",
@@ -1106,6 +1106,89 @@
           },
           "401": {
             "description": "Not signed in (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many wrong attempts from this address (`too_many_attempts`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No data folder, so there are no accounts (`no_storage`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/2fa/recovery": {
+      "post": {
+        "summary": "New recovery codes in place of the old ones",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "password": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "password"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success: `recovery_codes`, shown only now"
+          },
+          "401": {
+            "description": "Not signed in (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The password is wrong (`wrong_password`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The second factor is off (`not_on`)",
             "content": {
               "application/json": {
                 "schema": {

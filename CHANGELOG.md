@@ -25,6 +25,7 @@
 - The event socket no longer ends the server on an `Origin` that is not an address (such as `null`) or on a malformed or oversized frame; it takes frames of 1 KiB at most and `NEXUSWAVE_EVENTS_MAX_CLIENTS` (64) clients.
 - A message over MQTT is bounded to 64 KiB, as over HTTP.
 - A body the parser cannot decode (unknown charset or encoding) is answered `400` `rejected`, and no error answers with a stack trace.
+- Recovery codes for the second factor: ten single-use codes answered when it is turned on, kept only as digests, accepted at sign in in place of the code under the same limit of attempts, renewable with the password (`POST /api/v1/me/2fa/recovery`) and written to the audit log.
 
 ## [0.0.2] - First release
 

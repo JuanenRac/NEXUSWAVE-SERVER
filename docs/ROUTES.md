@@ -12,12 +12,13 @@
 | POST | `/api/v1/update/package` | administrator; the package as the body and its `.sig.json` in `x-nexuswave-signature` (base64); verifies and answers a plan |
 | POST | `/api/v1/update/apply` | administrator; installs a plan, at most once every five minutes |
 | POST | `/api/v1/update/rollback` | administrator; goes back to the version that ran before |
-| POST | `/api/v1/login` | anyone; `name`, `password` and, with a second factor, `code`; answers a session token. Needs a data folder |
+| POST | `/api/v1/login` | anyone; `name`, `password` and, with a second factor, `code` (of the application, or a recovery code); answers a session token. Needs a data folder |
 | POST | `/api/v1/logout` | a signed in account |
-| GET | `/api/v1/me` | a signed in account: its name, role and whether the second factor is on |
+| GET | `/api/v1/me` | a signed in account: its name, role, whether the second factor is on and how many recovery codes are left |
 | POST | `/api/v1/me/password` | a signed in account, with its current password |
 | POST | `/api/v1/me/2fa` | a signed in account, with its password: a new secret for the second factor |
-| POST | `/api/v1/me/2fa/confirm` | a signed in account: turns the second factor on with a code of that secret |
+| POST | `/api/v1/me/2fa/confirm` | a signed in account: turns the second factor on with a code of that secret; answers `recovery_codes`, once |
+| POST | `/api/v1/me/2fa/recovery` | a signed in account, with its password: new `recovery_codes`, once; the old ones stop working |
 | POST | `/api/v1/me/2fa/disable` | a signed in account, with its password |
 | GET | `/api/v1/users` | administrator: the accounts, without hashes or secrets |
 | POST | `/api/v1/users` | administrator: a new account; the first one must be an administrator |

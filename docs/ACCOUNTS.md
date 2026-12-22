@@ -7,7 +7,7 @@
 | File | Content |
 |---|---|
 | `nodes.json` | the nodes seen, written every `NEXUSWAVE_SAVE_INTERVAL_MS` and at a normal stop |
-| `users.json` | name, role, scrypt hash of the password and the encrypted secret of the second factor |
+| `users.json` | name, role, scrypt hash of the password and the encrypted secret of the second factor and the digests of the recovery codes |
 | `secret.key` | the key that encrypts those secrets |
 | `audit.jsonl`, `audit.jsonl.1` | the audit log and its previous file |
 
@@ -39,6 +39,10 @@ The server has no operating actions yet, so operator and observer may do the sam
 ## Second factor
 
 Off by default, turned on by each person for their own account: the server gives a secret for an authenticator application and it takes effect once a code from it is confirmed. Codes are good for thirty seconds, one step early or late is accepted, and a code is not accepted twice. The clock of the server has to be right.
+
+### Recovery codes
+
+Turning the second factor on answers ten recovery codes (`XXXX-XXXX-XXXX-XXXX`). Each one signs in once, sent as `code` to `POST /api/v1/login`, when the authenticator application is lost; capitals, spaces and hyphens do not matter. The server keeps only their SHA-256 digests. A wrong one counts against the same limit of attempts as a wrong password. The answer to a login made with one, and `GET /api/v1/me`, say how many are left (`recovery_codes_left`). Using one and making new ones are written to the audit log. Turning the second factor off, or an administrator resetting it, removes them. A backup carries the digests, so a restore brings back the codes that were good when it was made, the used ones included: make new codes after a restore. An account that had the second factor on before there were recovery codes has none until it makes them.
 
 ## Audit log
 
