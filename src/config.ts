@@ -6,6 +6,10 @@ export interface Config {
   port: number;
   ingestToken: string | null;
   readToken: string | null;
+  adminToken: string | null;
+  /** How updates are done: not at all, by the maintenance helper, or by the simulator. */
+  update: "off" | "helper" | "simulate";
+  maintSocket: string;
   mqttUrl: string | null;
   simulateChain: boolean;
   chainStaleMs: number;
@@ -44,6 +48,11 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
   const readToken = token(env, "NEXUSWAVE_READ_TOKEN");
   // A reader must not be able to send messages with what it was given to read.
   if (readToken !== null && readToken === ingestToken) throw new Error("NEXUSWAVE_READ_TOKEN must differ from NEXUSWAVE_INGEST_TOKEN");
+  const adminToken = token(env, "NEXUSWAVE_ADMIN_TOKEN");
+  // Whoever reads or sends messages must not be able to install software with the same secret.
+  if (adminToken !== null && (adminToken === ingestToken || adminToken === readToken)) {
+    throw new Error("NEXUSWAVE_ADMIN_TOKEN must differ from the other tokens");
+  }
   // Without a read token anyone who reaches the server reads, so listening beyond this machine is asked for on purpose.
   if (!LOOPBACK.has(host) && readToken === null && env.NEXUSWAVE_ALLOW_OPEN_READ !== "1") {
     throw new Error("NEXUSWAVE_HOST is not loopback: set NEXUSWAVE_READ_TOKEN, or NEXUSWAVE_ALLOW_OPEN_READ=1 to accept open reading");
@@ -57,6 +66,9 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     port,
     ingestToken,
     readToken,
+    adminToken,
+    update: env.NEXUSWAVE_UPDATE_SIMULATE === "1" ? "simulate" : env.NEXUSWAVE_UPDATE === "1" ? "helper" : "off",
+    maintSocket: env.NEXUSWAVE_MAINT_SOCKET || "/run/nexuswave-maintenance/helper.sock",
     mqttUrl: env.NEXUSWAVE_MQTT_URL || null,
     simulateChain: env.NEXUSWAVE_SIMULATE_CHAIN === "1",
     chainStaleMs,

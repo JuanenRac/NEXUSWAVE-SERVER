@@ -7,6 +7,7 @@ import { MESSAGE_MAX_BYTES, parseEnvelope } from "./contracts";
 import { noChain, type ChainSource } from "./chain";
 import { FailureLimiter } from "./limiter";
 import type { NodeRegistry } from "./registry";
+import { registerUpdateRoutes, type UpdateOptions } from "./update/routes";
 import packageInfo from "../package.json" with { type: "json" };
 
 export function createApp(
@@ -16,6 +17,7 @@ export function createApp(
   chain: ChainSource = noChain,
   limiter: FailureLimiter = new FailureLimiter(),
   reads: ReadGuard = new ReadGuard(),
+  updates?: UpdateOptions,
 ): Express {
   const app = express();
   app.disable("x-powered-by");
@@ -70,6 +72,7 @@ export function createApp(
     onChange();
     response.status(202).json({ accepted: message.msg_id });
   });
+  registerUpdateRoutes(app, updates);
   // The errors of the body parser, with the typed codes of the contract; no error answers with a stack trace.
   app.use((error: { type?: string; status?: number }, _request: Request, response: Response, next: NextFunction) => {
     if (error.type === "entity.too.large") {

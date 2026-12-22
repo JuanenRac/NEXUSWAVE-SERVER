@@ -1,0 +1,25 @@
+# NEXUSWAVE maintenance helper (installs signed updates; off until maintenance.env says so).
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
+[Unit]
+Description=NEXUSWAVE maintenance helper
+After=network-online.target
+
+[Service]
+User=root
+Group=nexuswave
+RuntimeDirectory=nexuswave-maintenance
+RuntimeDirectoryMode=0750
+EnvironmentFile=/opt/nexuswave/etc/maintenance.env
+Environment=npm_config_cache=/opt/nexuswave/maintenance/npm-cache
+ExecStart=/usr/bin/node /opt/nexuswave/maintenance/maintenance.mjs
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/opt/nexuswave
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+
+[Install]
+WantedBy=multi-user.target
