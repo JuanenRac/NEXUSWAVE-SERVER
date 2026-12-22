@@ -3,8 +3,9 @@
 
 import express, { type Express, type NextFunction, type Request, type Response } from "express";
 import { timingSafeEqual } from "node:crypto";
-import { parseEnvelope } from "./contracts";
+import { MESSAGE_MAX_BYTES, parseEnvelope } from "./contracts";
 import { noChain, type ChainSource } from "./chain";
+import { FailureLimiter } from "./limiter";
 import type { NodeRegistry } from "./registry";
 import packageInfo from "../package.json" with { type: "json" };
 
@@ -14,7 +15,13 @@ const sameText = (a: string, b: string): boolean => {
   return left.length === right.length && timingSafeEqual(left, right);
 };
 
-export function createApp(registry: NodeRegistry, ingestToken: string | null, onChange: () => void = () => {}, chain: ChainSource = noChain): Express {
+export function createApp(
+  registry: NodeRegistry,
+  ingestToken: string | null,
+  onChange: () => void = () => {},
+  chain: ChainSource = noChain,
+  limiter: FailureLimiter = new FailureLimiter(),
+): Express {
   const app = express();
   app.disable("x-powered-by");
   app.get("/healthz", (_request, response) => {
@@ -29,15 +36,26 @@ export function createApp(registry: NodeRegistry, ingestToken: string | null, on
   app.get("/api/v1/chain", (_request, response) => {
     response.json(chain(Date.now()));
   });
-  app.post("/api/v1/messages", express.json({ limit: "64kb" }), (request, response) => {
+  // The token is checked before the body is read: a client without it cannot make the server parse anything.
+  const authorize = (request: Request, response: Response, next: NextFunction): void => {
     if (ingestToken === null) {
       response.status(503).json({ error: "ingest_disabled" });
       return;
     }
+    const client = request.socket.remoteAddress ?? "";
+    const waitMs = limiter.retryAfterMs(client);
+    if (waitMs > 0) {
+      response.set("retry-after", String(Math.ceil(waitMs / 1000))).status(429).json({ error: "too_many_attempts" });
+      return;
+    }
     if (!sameText(request.headers.authorization ?? "", `Bearer ${ingestToken}`)) {
+      limiter.fail(client);
       response.status(401).json({ error: "unauthorized" });
       return;
     }
+    next();
+  };
+  app.post("/api/v1/messages", authorize, express.json({ limit: MESSAGE_MAX_BYTES }), (request, response) => {
     const message = parseEnvelope(request.body);
     if (message === null || !registry.record(message, Date.now())) {
       response.status(400).json({ error: "rejected" });
@@ -46,14 +64,19 @@ export function createApp(registry: NodeRegistry, ingestToken: string | null, on
     onChange();
     response.status(202).json({ accepted: message.msg_id });
   });
-  // The errors of the body parser, with the typed codes of the contract.
-  app.use((error: { type?: string }, _request: Request, response: Response, next: NextFunction) => {
+  // The errors of the body parser, with the typed codes of the contract; no error answers with a stack trace.
+  app.use((error: { type?: string; status?: number }, _request: Request, response: Response, next: NextFunction) => {
     if (error.type === "entity.too.large") {
       response.status(413).json({ error: "payload_too_large" });
     } else if (error.type === "entity.parse.failed") {
       response.status(400).json({ error: "invalid_json" });
-    } else {
+    } else if (response.headersSent) {
       next(error);
+    } else if (error.status !== undefined && error.status >= 400 && error.status < 500) {
+      response.status(400).json({ error: "rejected" });
+    } else {
+      console.error(error);
+      response.status(500).end();
     }
   });
   return app;

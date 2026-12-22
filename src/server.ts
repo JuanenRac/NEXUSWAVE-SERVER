@@ -3,34 +3,24 @@
 
 import { connect } from "mqtt";
 import { createServer } from "node:http";
-import { WebSocket, WebSocketServer } from "ws";
 import { createApp } from "./app";
 import { ChainFeed, connectChainFeed, noChain, simulatedChain } from "./chain";
 import { loadConfig } from "./config";
-import { parseEnvelope } from "./contracts";
+import { readEnvelope } from "./contracts";
+import { attachEvents } from "./events";
+import { FailureLimiter } from "./limiter";
 import { NodeRegistry } from "./registry";
 
 const config = loadConfig(process.env);
 const registry = new NodeRegistry();
-const sockets = new WebSocketServer({ noServer: true });
 const state = (): string => JSON.stringify({ type: "state", nodes: registry.list(Date.now()) });
-const broadcast = (): void => {
-  for (const client of sockets.clients) if (client.readyState === WebSocket.OPEN) client.send(state());
-};
+let broadcast = (): void => {};
 // The chain comes from the simulation when that is asked for; otherwise from what the nodes publish over MQTT, and with no broker, empty.
 const chainFeed = new ChainFeed(config.chainStaleMs);
 const chainSource = config.simulateChain ? simulatedChain : config.mqttUrl !== null ? chainFeed.source : noChain;
-const server = createServer(createApp(registry, config.ingestToken, broadcast, chainSource));
-
-server.on("upgrade", (request, socket, head) => {
-  // Only same-machine or non-browser clients: a page of another origin must not read the state.
-  const origin = request.headers.origin;
-  if (request.url !== "/api/v1/events" || (origin !== undefined && new URL(origin).host !== request.headers.host)) {
-    socket.destroy();
-    return;
-  }
-  sockets.handleUpgrade(request, socket, head, (client) => client.send(state()));
-});
+const limiter = new FailureLimiter(config.authMaxFailures, config.authWindowMs);
+const server = createServer(createApp(registry, config.ingestToken, () => broadcast(), chainSource, limiter));
+broadcast = attachEvents(server, state, config.eventsMaxClients);
 
 if (config.mqttUrl !== null) {
   const broker = connect(config.mqttUrl);
@@ -40,13 +30,7 @@ if (config.mqttUrl !== null) {
   broker.on("message", (topic, data) => {
     // The status of the chain is not an envelope: the feed takes it and the registry does not see it.
     if (chainFeed.accepts(topic)) return;
-    let value: unknown;
-    try {
-      value = JSON.parse(data.toString("utf8"));
-    } catch {
-      return;
-    }
-    const message = parseEnvelope(value);
+    const message = readEnvelope(data);
     if (message !== null && registry.record(message, Date.now())) broadcast();
   });
 }

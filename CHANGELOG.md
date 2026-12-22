@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+- The message route limits failed tokens per client address: after `NEXUSWAVE_AUTH_MAX_FAILURES` (10) within `NEXUSWAVE_AUTH_WINDOW_MS` (60000) it answers `429` with `Retry-After` and `{"error":"too_many_attempts"}`; `0` switches the limit off. The contract copy was refreshed from NEXUSWAVE-API, whose matching change is needed.
+- The token is checked before the body is read, so a client without it gets `401` (or `503`) whatever it sends.
+- `NEXUSWAVE_PORT` refuses `0`, and `NEXUSWAVE_INGEST_TOKEN` refuses blanks and characters outside printable ASCII.
+- The event socket no longer ends the server on an `Origin` that is not an address (such as `null`) or on a malformed or oversized frame; it takes frames of 1 KiB at most and `NEXUSWAVE_EVENTS_MAX_CLIENTS` (64) clients.
+- A message over MQTT is bounded to 64 KiB, as over HTTP.
+- A body the parser cannot decode (unknown charset or encoding) is answered `400` `rejected`, and no error answers with a stack trace.
+
 ## [0.0.2] - First release
 
 - Manual build workflow (`.github/workflows/package-build.yml`): nexuswave-server-<version>.tgz (dist, package.json, package-lock.json, LICENSE), with `SHA256SUMS`, a build manifest and a build-provenance attestation. It signs and publishes nothing.

@@ -27,6 +27,19 @@ const KEYS = new Set(["schema_version", "msg_type", "msg_id", "timestamp_ms", "s
 const NODE_ID = /^[a-z0-9][a-z0-9-]{0,62}$/;
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 
+/** The largest message the server takes, over HTTP or over MQTT. */
+export const MESSAGE_MAX_BYTES = 64 * 1024;
+
+/** The message carried by a payload of bytes (MQTT), or null when it is too large, not JSON or not of the contract. */
+export function readEnvelope(data: Uint8Array): Envelope | null {
+  if (data.length > MESSAGE_MAX_BYTES) return null;
+  try {
+    return parseEnvelope(JSON.parse(Buffer.from(data).toString("utf8")));
+  } catch {
+    return null;
+  }
+}
+
 /** Returns the message when it follows the contract, or null. */
 export function parseEnvelope(value: unknown): Envelope | null {
   if (!isObject(value)) return null;

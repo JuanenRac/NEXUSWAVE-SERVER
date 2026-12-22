@@ -9,6 +9,7 @@ import { test } from "node:test";
 import type { AddressInfo } from "node:net";
 import { fileURLToPath } from "node:url";
 import { createApp } from "../src/app";
+import { FailureLimiter } from "../src/limiter";
 import { NodeRegistry } from "../src/registry";
 
 interface Layer {
@@ -74,8 +75,9 @@ test("every status the message route answers is declared in the OpenAPI contract
   };
   const declared = Object.keys(contract.paths["/api/v1/messages"].post.responses).sort();
   const seen = new Set<string>();
-  const probe = async (configured: string | null, authorization: string, body: unknown): Promise<void> => {
-    const server = createApp(new NodeRegistry(), configured).listen(0, "127.0.0.1");
+  const probe = async (configured: string | null, authorization: string, body: unknown, limiter?: FailureLimiter): Promise<void> => {
+    if (limiter !== undefined) limiter.fail("127.0.0.1");
+    const server = createApp(new NodeRegistry(), configured, undefined, undefined, limiter).listen(0, "127.0.0.1");
     await once(server, "listening");
     const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/v1/messages`;
     const response = await fetch(url, {
@@ -92,5 +94,6 @@ test("every status the message route answers is declared in the OpenAPI contract
   await probe(token, `Bearer ${token}`, { ...message, source: "Bad/Name" });
   await probe(token, `Bearer ${token}`, message);
   await probe(token, `Bearer ${token}`, { ...message, payload: { filler: "x".repeat(70 * 1024) } });
+  await probe(token, "Bearer wrong", message, new FailureLimiter(1));
   assert.deepEqual([...seen].sort(), declared);
 });

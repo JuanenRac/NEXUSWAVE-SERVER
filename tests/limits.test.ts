@@ -168,9 +168,9 @@ test("the envelope follows the schema on the optional fields and on extra keys",
 });
 
 test("the settings keep their bounds", () => {
-  assert.equal(loadConfig({ NEXUSWAVE_PORT: "0" }).port, 0);
+  assert.equal(loadConfig({ NEXUSWAVE_PORT: "1" }).port, 1);
   assert.equal(loadConfig({ NEXUSWAVE_PORT: "65535" }).port, 65535);
-  for (const port of ["65536", "-1", "1.5", "abc"]) assert.throws(() => loadConfig({ NEXUSWAVE_PORT: port }), /NEXUSWAVE_PORT/, port);
+  for (const port of ["0", "65536", "-1", "1.5", "abc"]) assert.throws(() => loadConfig({ NEXUSWAVE_PORT: port }), /NEXUSWAVE_PORT/, port);
   assert.equal(loadConfig({ NEXUSWAVE_INGEST_TOKEN: "x".repeat(24) }).ingestToken, "x".repeat(24));
   assert.throws(() => loadConfig({ NEXUSWAVE_INGEST_TOKEN: "x".repeat(23) }), /24 characters/);
   assert.equal(loadConfig({}).ingestToken, null);
