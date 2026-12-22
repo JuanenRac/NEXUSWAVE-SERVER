@@ -10,6 +10,19 @@ It is off by default. With `NEXUSWAVE_READ_TOKEN` set (24 characters or more, di
 
 Off by default; see [UPDATES.md](UPDATES.md).
 
+## HTTPS front
+
+Used by an installation ([DEPLOY.md](DEPLOY.md)); `dist/web.mjs` serves Studio and passes `/api` and `/healthz` to the server.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `NEXUSWAVE_WEB_HOST` | `127.0.0.1` | the address it listens on |
+| `NEXUSWAVE_WEB_PORT` | `18543` | its port |
+| `NEXUSWAVE_WEB_UPSTREAM` | `http://127.0.0.1:18190` | the server |
+| `NEXUSWAVE_WEB_ROOT` | `/opt/nexuswave/studio/current/dist` | the files of Studio |
+| `NEXUSWAVE_WEB_CERT`, `NEXUSWAVE_WEB_KEY` | the credentials of the service | certificate and key |
+| `NEXUSWAVE_WEB_SOURCE` | empty | local address of its connections to the server |
+
 ## Failed attempts
 
 The message route counts the failed tokens of each client address. At `NEXUSWAVE_AUTH_MAX_FAILURES` (10) within `NEXUSWAVE_AUTH_WINDOW_MS` (60000) that address gets `429` until the window ends, with a right token too; `0` switches the limit off. Clients behind one proxy or one address translator share the count. The count is kept in memory.

@@ -42,7 +42,7 @@ function bounded(env: Record<string, string | undefined>, name: string, fallback
 
 export function loadConfig(env: Record<string, string | undefined>): Config {
   const host = env.NEXUSWAVE_HOST || "127.0.0.1";
-  const port = wholeNumber(env.NEXUSWAVE_PORT || "18090");
+  const port = wholeNumber(env.NEXUSWAVE_PORT || "18190");
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("NEXUSWAVE_PORT is not a port (1 to 65535)");
   const ingestToken = token(env, "NEXUSWAVE_INGEST_TOKEN");
   const readToken = token(env, "NEXUSWAVE_READ_TOKEN");

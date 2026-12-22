@@ -1,0 +1,31 @@
+// NEXUSWAVE-SERVER - deploy/install.sh in plan mode: what it says it would do. Nothing is installed.
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
+
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { existsSync } from "node:fs";
+import { mkdtemp, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { tgz } from "../src/update/simulator";
+
+// The script is for Linux; a machine that already has an installation would answer differently.
+const skip = process.platform !== "linux" || existsSync("/opt/nexuswave");
+const script = join(import.meta.dirname, "..", "deploy", "install.sh");
+const install = (...args: string[]) => spawnSync("bash", [script, ...args], { encoding: "utf8" });
+
+test("a plan lists the checks, the steps and the settings, on ports of its own", { skip }, async () => {
+  const root = await mkdtemp(join(tmpdir(), "nx-plan-"));
+  const server = join(root, "nexuswave-server-1.2.3.tgz");
+  await writeFile(server, tgz({ "dist/server.mjs": "", "dist/web.mjs": "" }));
+  const plan = install("--plan", "--lan", "--server", server);
+  assert.equal(plan.status, 0, plan.stderr);
+  for (const line of ["NEXUSWAVE_PORT=18190", "NEXUSWAVE_WEB_PORT=18543", "NEXUSWAVE_WEB_HOST=0.0.0.0", "nexuswave-web.service", "StateDirectory=nexuswave", "plan only: nothing was changed"]) {
+    assert.ok(plan.stdout.includes(line), line);
+  }
+  assert.ok(!existsSync("/opt/nexuswave"), "a plan changes nothing");
+  assert.match(install("--plan", "--server", server, "--api-port", "18543").stderr, /must differ/);
+  assert.match(install("--plan", "--server", server, "--https-port", "80").stderr, /1024/);
+  assert.match(install("--plan", "--server", join(root, "other.tgz")).stderr, /is named/);
+});

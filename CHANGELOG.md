@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- The default port of the server is now 18190 (it was 18090, which another program of the same machine uses). A server set up with `NEXUSWAVE_PORT` is not affected; clients that write the port have to follow.
+- HTTPS front for an installation (`dist/web.mjs`, `nexuswave-web.service`, port 18543): serves Studio and passes the API and the event socket to the server. `docs/DEPLOY.md`.
+- The installer checks the machine before changing anything, `--plan` shows every check, command, setting and unit, and it makes a self-signed certificate and a read token; the server unit has a data folder (`/var/lib/nexuswave`). A workflow tries it on a throwaway Linux machine; it has not been run on real arm64 hardware.
+- The release build also makes `nexuswave-deploy-<version>.tgz` (the installer), and `tools/release_sign.mjs` checks and signs a built package on the computer of the maintainer.
 - Updates from GitHub releases and from an uploaded package, for the server and for Studio (`docs/UPDATES.md`). Off by default and only for the administrator (`NEXUSWAVE_ADMIN_TOKEN`); a package is installed only when it is signed with the key set on the machine, is newer than what runs and holds what it says; a version that is not well afterwards is replaced by the previous one, and going back by hand is possible. New: the maintenance helper (`dist/maintenance.mjs`), the installer and systemd units (`deploy/`), the signing tool (`tools/sign_package.mjs`) and a simulator (`NEXUSWAVE_UPDATE_SIMULATE=1`). The contract copy was refreshed from NEXUSWAVE-API, whose matching change is needed. It has not been run on a real machine.
 - Screenshots in the eight READMEs, taken from the running software (`docs/screenshots/`); the captions say where the data comes from. The `Screenshots` workflow of NEXUSWAVE-DOCS takes them again.
 
