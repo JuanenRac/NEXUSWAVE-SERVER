@@ -5,6 +5,7 @@ import { connect } from "mqtt";
 import { createServer } from "node:http";
 import { WebSocket, WebSocketServer } from "ws";
 import { createApp } from "./app";
+import { noChain, simulatedChain } from "./chain";
 import { loadConfig } from "./config";
 import { parseEnvelope } from "./contracts";
 import { NodeRegistry } from "./registry";
@@ -16,7 +17,7 @@ const state = (): string => JSON.stringify({ type: "state", nodes: registry.list
 const broadcast = (): void => {
   for (const client of sockets.clients) if (client.readyState === WebSocket.OPEN) client.send(state());
 };
-const server = createServer(createApp(registry, config.ingestToken, broadcast));
+const server = createServer(createApp(registry, config.ingestToken, broadcast, config.simulateChain ? simulatedChain : noChain));
 
 server.on("upgrade", (request, socket, head) => {
   // Only same-machine or non-browser clients: a page of another origin must not read the state.

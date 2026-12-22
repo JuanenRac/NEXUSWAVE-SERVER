@@ -4,6 +4,7 @@
 import express, { type Express } from "express";
 import { timingSafeEqual } from "node:crypto";
 import { parseEnvelope } from "./contracts";
+import { noChain, type ChainSource } from "./chain";
 import type { NodeRegistry } from "./registry";
 import packageInfo from "../package.json" with { type: "json" };
 
@@ -13,7 +14,7 @@ const sameText = (a: string, b: string): boolean => {
   return left.length === right.length && timingSafeEqual(left, right);
 };
 
-export function createApp(registry: NodeRegistry, ingestToken: string | null, onChange: () => void = () => {}): Express {
+export function createApp(registry: NodeRegistry, ingestToken: string | null, onChange: () => void = () => {}, chain: ChainSource = noChain): Express {
   const app = express();
   app.disable("x-powered-by");
   app.get("/healthz", (_request, response) => {
@@ -24,6 +25,9 @@ export function createApp(registry: NodeRegistry, ingestToken: string | null, on
   });
   app.get("/api/v1/nodes", (_request, response) => {
     response.json({ nodes: registry.list(Date.now()) });
+  });
+  app.get("/api/v1/chain", (_request, response) => {
+    response.json(chain(Date.now()));
   });
   app.post("/api/v1/messages", express.json({ limit: "64kb" }), (request, response) => {
     if (ingestToken === null) {
