@@ -12,9 +12,12 @@ export interface Config {
 
 const LOOPBACK = new Set(["127.0.0.1", "::1", "localhost"]);
 
+/** Plain decimal digits only: Number() alone turns a blank into 0 and reads hex and exponent forms (" " is port 0, "0x50" is 80). */
+const wholeNumber = (text: string): number => (/^[0-9]{1,15}$/.test(text) ? Number(text) : Number.NaN);
+
 export function loadConfig(env: Record<string, string | undefined>): Config {
   const host = env.NEXUSWAVE_HOST || "127.0.0.1";
-  const port = Number(env.NEXUSWAVE_PORT || "18090");
+  const port = wholeNumber(env.NEXUSWAVE_PORT || "18090");
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error("NEXUSWAVE_PORT is not a port");
   const ingestToken = env.NEXUSWAVE_INGEST_TOKEN || null;
   if (ingestToken !== null && ingestToken.length < 24) throw new Error("NEXUSWAVE_INGEST_TOKEN needs 24 characters or more");
@@ -22,7 +25,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
   if (!LOOPBACK.has(host) && env.NEXUSWAVE_ALLOW_OPEN_READ !== "1") {
     throw new Error("NEXUSWAVE_HOST is not loopback: set NEXUSWAVE_ALLOW_OPEN_READ=1 to accept that reading has no login yet");
   }
-  const chainStaleMs = Number(env.NEXUSWAVE_CHAIN_STALE_MS || "10000");
+  const chainStaleMs = wholeNumber(env.NEXUSWAVE_CHAIN_STALE_MS || "10000");
   if (!Number.isInteger(chainStaleMs) || chainStaleMs < 1000 || chainStaleMs > 3_600_000) {
     throw new Error("NEXUSWAVE_CHAIN_STALE_MS is a whole number of milliseconds from 1000 to 3600000");
   }
