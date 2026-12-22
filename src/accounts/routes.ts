@@ -7,6 +7,7 @@ import { parseNodes, type NodeRegistry } from "../registry";
 import packageInfo from "../../package.json" with { type: "json" };
 import { openBackup, sealBackup } from "./crypto";
 import { address, allow, bearer, signedIn, type Accounts } from "./guard";
+import { recoveryCode } from "./recovery";
 import { otpauthUri } from "./totp";
 import { isName, isPassword, isRole, parseBackupUsers, type User, type Users } from "./users";
 
@@ -108,16 +109,23 @@ export function registerAccountRoutes(app: Express, options: AccountOptions): vo
       note(request, known, "login", 401);
       return refuse(response, 401, "unauthorized");
     }
+    let recovered = false;
     if (user.totp !== null) {
       if (typeof code !== "string" || code === "") return refuse(response, 401, "code_required");
-      if (!(await users.useCode(user, code, now()))) {
+      // A recovery code takes the place of the code of the application, under the same limit of attempts.
+      recovered = recoveryCode(code) !== null;
+      if (!(recovered ? await users.useRecovery(user, code) : await users.useCode(user, code, now()))) {
         limiter.fail(address(request));
         note(request, known, "login code", 401);
         return refuse(response, 401, "unauthorized");
       }
     }
     note(request, user.name, "login", 200);
-    response.json({ token: accounts.sessions.create(user.name), name: user.name, role: user.role, totp: user.totp !== null });
+    if (recovered) note(request, user.name, "recovery code used", 200);
+    response.json({
+      token: accounts.sessions.create(user.name), name: user.name, role: user.role, totp: user.totp !== null,
+      ...(recovered ? { recovery_codes_left: users.recoveryLeft(user) } : {}),
+    });
   }));
 
   app.post("/api/v1/logout", own(async (_users, user, request, response) => {
@@ -126,8 +134,8 @@ export function registerAccountRoutes(app: Express, options: AccountOptions): vo
     response.json({});
   }));
 
-  app.get("/api/v1/me", own(async (_users, user, _request, response) => {
-    response.json({ name: user.name, role: user.role, totp: user.totp !== null });
+  app.get("/api/v1/me", own(async (users, user, _request, response) => {
+    response.json({ name: user.name, role: user.role, totp: user.totp !== null, recovery_codes_left: users.recoveryLeft(user) });
   }));
 
   app.post("/api/v1/me/password", small, own(async (users, user, request, response) => {
@@ -151,13 +159,22 @@ export function registerAccountRoutes(app: Express, options: AccountOptions): vo
   app.post("/api/v1/me/2fa/confirm", small, own(async (users, user, request, response) => {
     if (blocked(request, response)) return;
     const { code } = body(request);
-    if (typeof code !== "string" || !(await users.confirmTotp(user, code, now()))) {
+    const codes = typeof code === "string" ? await users.confirmTotp(user, code, now()) : null;
+    if (codes === null) {
       limiter.fail(address(request));
       return refuse(response, 400, "wrong_code");
     }
     accounts.sessions.endUser(user.name, bearer(request.headers.authorization));
     note(request, user.name, "2fa on", 200);
-    response.json({});
+    response.json({ recovery_codes: codes });
+  }));
+
+  app.post("/api/v1/me/2fa/recovery", small, own(async (users, user, request, response) => {
+    if (user.totp === null) return refuse(response, 409, "not_on");
+    if (!(await proven(users, user, body(request).password, request, response))) return;
+    const codes = await users.renewRecovery(user);
+    note(request, user.name, "recovery codes renewed", 200);
+    response.json({ recovery_codes: codes });
   }));
 
   app.post("/api/v1/me/2fa/disable", small, own(async (users, user, request, response) => {

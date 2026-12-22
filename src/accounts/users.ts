@@ -3,6 +3,7 @@
 
 import { type DataDir } from "../storage";
 import { checkPassword, hashPassword, seal, unseal, type PasswordHash, type Sealed } from "./crypto";
+import { newRecoveryCodes, RECOVERY_CODES, recoveryCode, recoveryDigest } from "./recovery";
 import { matchCode, newSecret } from "./totp";
 
 export const ROLES = ["admin", "technician", "operator", "observer"] as const;
@@ -29,6 +30,8 @@ export interface User {
   /** A secret shown to the person and not yet proven with a code. */
   pending: Sealed | null;
   lastStep: number;
+  /** Digests of the recovery codes not used yet; a file from before them has none. */
+  recovery?: string[];
 }
 
 /** A user as a backup carries it: the secret in clear, inside the encrypted file, so that another machine can seal it again. */
@@ -38,7 +41,11 @@ export interface BackupUser {
   password: PasswordHash;
   created: string;
   totp: string | null;
+  recovery?: string[];
 }
+
+const isDigests = (value: unknown): value is string[] =>
+  Array.isArray(value) && value.length <= RECOVERY_CODES && value.every((item) => typeof item === "string" && /^[0-9a-f]{64}$/.test(item));
 
 const isHash = (value: unknown): value is PasswordHash => {
   const hash = value as Partial<PasswordHash> | null;
@@ -51,11 +58,12 @@ export function parseBackupUsers(value: unknown): BackupUser[] | null {
   const names = new Set<string>();
   const users: BackupUser[] = [];
   for (const item of value) {
-    const { name, role, password, created, totp } = (item ?? {}) as Record<string, unknown>;
+    const { name, role, password, created, totp, recovery } = (item ?? {}) as Record<string, unknown>;
     if (!isName(name) || names.has(name) || !isRole(role) || !isHash(password) || typeof created !== "string") return null;
     if (totp !== null && (typeof totp !== "string" || !/^[A-Z2-7]{16,64}$/.test(totp))) return null;
+    if (recovery !== undefined && !isDigests(recovery)) return null;
     names.add(name);
-    users.push({ name, role, password: { salt: password.salt, hash: password.hash }, created, totp });
+    users.push({ name, role, password: { salt: password.salt, hash: password.hash }, created, totp, ...(recovery === undefined ? {} : { recovery }) });
   }
   return users;
 }
@@ -136,13 +144,43 @@ export class Users {
     return secret;
   }
 
-  async confirmTotp(user: User, code: string, nowMs: number): Promise<boolean> {
-    if (user.pending === null) return false;
+  async confirmTotp(user: User, code: string, nowMs: number): Promise<string[] | null> {
+    if (user.pending === null) return null;
     const step = matchCode(unseal(this.key, user.pending), code, nowMs);
-    if (step === null) return false;
+    if (step === null) return null;
     user.totp = user.pending;
     user.pending = null;
     user.lastStep = step;
+    const codes = this.issueRecovery(user);
+    await this.save();
+    return codes;
+  }
+
+  /** New codes in place of the old ones; they are returned here and nowhere else. */
+  private issueRecovery(user: User): string[] {
+    const codes = newRecoveryCodes();
+    user.recovery = codes.map((code) => recoveryDigest(user.name, code));
+    return codes;
+  }
+
+  async renewRecovery(user: User): Promise<string[]> {
+    const codes = this.issueRecovery(user);
+    await this.save();
+    return codes;
+  }
+
+  recoveryLeft(user: User): number {
+    return user.totp === null ? 0 : (user.recovery?.length ?? 0);
+  }
+
+  /** True once for each recovery code of the account. */
+  async useRecovery(user: User, given: string): Promise<boolean> {
+    const code = recoveryCode(given);
+    if (user.totp === null || code === null) return false;
+    const at = (user.recovery ?? []).indexOf(recoveryDigest(user.name, code));
+    if (at < 0) return false;
+    // Taken before the write: two requests with the same code cannot both have it.
+    user.recovery?.splice(at, 1);
     await this.save();
     return true;
   }
@@ -160,12 +198,13 @@ export class Users {
   async stopTotp(user: User): Promise<void> {
     user.totp = null;
     user.pending = null;
+    delete user.recovery;
     await this.save();
   }
 
   export(): BackupUser[] {
-    return [...this.users.values()].map(({ name, role, password, created, totp }) => ({
-      name, role, password, created, totp: totp === null ? null : unseal(this.key, totp),
+    return [...this.users.values()].map(({ name, role, password, created, totp, recovery }) => ({
+      name, role, password, created, totp: totp === null ? null : unseal(this.key, totp), ...(recovery === undefined ? {} : { recovery: [...recovery] }),
     }));
   }
 
