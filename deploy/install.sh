@@ -221,7 +221,7 @@ secret() {
 read_token=""
 if [ "$with_read_token" = 1 ]; then read_token="$(secret)"; fi
 admin_token="$(secret)"
-write_once "$prefix/etc/server.env" 0640 NEXUSWAVE_HOST=127.0.0.1 "NEXUSWAVE_PORT=$api_port" "NEXUSWAVE_READ_TOKEN=$read_token" "NEXUSWAVE_ADMIN_TOKEN=$admin_token" NEXUSWAVE_UPDATE= \
+write_once "$prefix/etc/server.env" 0640 NEXUSWAVE_HOST=127.0.0.1 "NEXUSWAVE_PORT=$api_port" "NEXUSWAVE_READ_TOKEN=$read_token" "NEXUSWAVE_ADMIN_TOKEN=$admin_token" NEXUSWAVE_UPDATE= NEXUSWAVE_RESTART= \
   NEXUSWAVE_REQUIRE_LOGIN=1 NEXUSWAVE_TRUSTED_PROXY=127.0.0.2
 write_once "$prefix/etc/maintenance.env" 0600 "NEXUSWAVE_PORT=$api_port" NEXUSWAVE_MAINT_GITHUB= NEXUSWAVE_MAINT_PACKAGE= "NEXUSWAVE_UPDATE_PUBLIC_KEY=$public_key"
 write_once "$prefix/etc/web.env" 0640 "NEXUSWAVE_WEB_HOST=$web_host" "NEXUSWAVE_WEB_PORT=$https_port" "NEXUSWAVE_WEB_UPSTREAM=http://127.0.0.1:$api_port" \
