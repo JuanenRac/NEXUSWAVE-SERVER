@@ -31,13 +31,13 @@ GPL-3.0-or-later - see LICENSE
 
 ---
 
-**Stand:** Version 0.0.1 ist ein Grundgerüst. Vorhanden ist eine minimale Struktur mit ihren Tests; die unten beschriebenen Funktionen sind geplant. Nichts wurde auf echter Hardware erprobt.
+**Stand:** Version 0.0.1. Über das Grundgerüst hinaus gibt es die ersten Teile der Audiokette, nur mit automatischen Tests und in der Simulation erprobt; die übrigen unten beschriebenen Funktionen sind geplant. Nichts wurde auf echter Hardware erprobt.
 
 ## Überblick
 
 NEXUSWAVE ist eine modulare Plattform aus Knoten, Teilsystemen und Werkzeugen, um analogen UKW-Rundfunk zu erzeugen, zu verarbeiten, zu verteilen, zu überwachen und zu steuern. Sie arbeitet mit MPX im Basisband; sie erzeugt und verstärkt kein HF-Signal.
 
-Die Stelle, die die API bereitstellt, den Zustand der Knoten hält und Clients über HTTP, WebSocket und MQTT koordiniert. Sie ist kein einzelner Ausfallpunkt der Ausstrahlung: Jeder Knoten arbeitet selbstständig weiter. Heute gibt es Zustands- und Info-Routen, ein Knotenregister im Speicher und Nachrichtenprüfung.
+Die Stelle, die die API bereitstellt, den Zustand der Knoten hält und Clients über HTTP, WebSocket und MQTT koordiniert. Sie ist kein einzelner Ausfallpunkt der Ausstrahlung: Jeder Knoten arbeitet selbstständig weiter. Heute gibt es Zustands- und Info-Routen, ein Knotenregister im Speicher und Nachrichtenprüfung. Außerdem liefert er GET /api/v1/chain, den Zustand der Audiokette jedes Knotens, gespeist von dem, was die Knoten über MQTT veröffentlichen, oder auf Wunsch von simulierten Knoten; an echten Geräten wurde nichts gemessen.
 
 ## Projektstatus
 
@@ -45,8 +45,8 @@ Die Stelle, die die API bereitstellt, den Zustand der Knoten hält und Clients �
 
 | Bereich | Stand | Bedeutung |
 |---|---|---|
-| Software | 🟠 | Minimales Grundgerüst; die geplanten Funktionen fehlen. |
-| Tests | 🟠 | Die Tests decken nur das Grundgerüst ab. |
+| Software | 🟠 | Teilweise geschrieben: der Zustand der Audiokette ist fertig und in der Simulation erprobt; die übrigen geplanten Funktionen fehlen. |
+| Tests | 🟠 | Automatische Tests mit synthetischen Daten und Ersatzobjekten; keine echten Geräte, kein echter Broker und kein Browser. |
 | Hardware | 🔴 | Nichts lief auf echter Hardware. |
 | Dokumentation | 🟠 | Acht README und erste Notizen; wächst mit dem Code. |
 

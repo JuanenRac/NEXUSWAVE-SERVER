@@ -31,13 +31,13 @@ GPL-3.0-or-later - see LICENSE
 
 ---
 
-**Where it stands:** version 0.0.1 is a skeleton. What exists is a minimal structure with its tests; the features described below are planned. Nothing has been tried on real hardware.
+**Where it stands:** version 0.0.1. Beyond the skeleton there are the first pieces of the audio chain, tried only with automated tests and in simulation; the rest of the features below are planned. Nothing has been tried on real hardware.
 
 ## Overview
 
 NEXUSWAVE is a modular platform of nodes, subsystems and tools to generate, process, distribute, monitor and control analog FM broadcast. It works with MPX baseband; it does not generate or amplify RF.
 
-The point that exposes the API, keeps the state of the nodes and coordinates clients over HTTP, WebSocket and MQTT. It is not a single point of failure for the broadcast: each node keeps working on its own. Today it has health and information routes, a node registry in memory and message validation.
+The point that exposes the API, keeps the state of the nodes and coordinates clients over HTTP, WebSocket and MQTT. It is not a single point of failure for the broadcast: each node keeps working on its own. Today it has health and information routes, a node registry in memory and message validation. It also serves GET /api/v1/chain, the status of the audio chain of each node, fed by what the nodes publish over MQTT or, on request, by simulated nodes; it was not measured on real equipment.
 
 ## Project status
 
@@ -45,8 +45,8 @@ The point that exposes the API, keeps the state of the nodes and coordinates cli
 
 | Area | State | What it means here |
 |---|---|---|
-| Software | 🟠 | A minimal skeleton; the planned features are not written. |
-| Tests | 🟠 | Tests cover only the skeleton. |
+| Software | 🟠 | Partly written: the audio chain status is done and tried in simulation; the rest of the planned features are not written. |
+| Tests | 🟠 | Automated tests with synthetic data and stand-ins; no real equipment, no real broker and no browser. |
 | Hardware | 🔴 | Nothing has run on real hardware. |
 | Documentation | 🟠 | Eight READMEs and first notes; it will grow with the code. |
 
