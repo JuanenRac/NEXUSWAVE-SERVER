@@ -29,5 +29,9 @@ test("a plan lists the checks, the steps and the settings, on ports of its own",
   assert.match(install("--plan", "--server", server, "--node", "/home/someone/node").stderr, /outside/);
   assert.match(install("--plan", "--server", server, "--api-port", "18543").stderr, /must differ/);
   assert.match(install("--plan", "--server", server, "--https-port", "80").stderr, /1024/);
+  for (const port of ["8443", "8470", "8471", "18081", "18090"]) {
+    assert.match(install("--plan", "--server", server, "--https-port", port).stderr, /belongs to other software/, port);
+    assert.match(install("--plan", "--server", server, "--api-port", port).stderr, /belongs to other software/, port);
+  }
   assert.match(install("--plan", "--server", join(root, "other.tgz")).stderr, /is named/);
 });

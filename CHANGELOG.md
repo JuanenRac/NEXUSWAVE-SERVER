@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Changed
+
+- The installer refuses, for `--https-port` and `--api-port`, the ports of other software of the same machine (HYDRA-UMC, A.R.M.O.R., SYNWAVE, broker), also while that software is stopped.
+
+
 - Health, logs and diagnostics for administrators and technicians (`GET /api/v1/system`, `/system/logs`, `/system/diagnostics`): the diagnostics file holds no tokens, passwords, account names or network addresses. Restart of the service (`POST /api/v1/system/restart`), off unless `NEXUSWAVE_RESTART=1`, only for an administrator, with confirmation and audited. The contract copy was refreshed from NEXUSWAVE-API, whose matching change is needed. Nothing of this has been run on a real machine.
 - README (eight languages): say what the server keeps, the accounts, roles, optional second factor, audit log, encrypted backup, read token and the updates that are off by default, and that none of it has been run on a real machine.
 - The default port of the server is now 18190 (it was 18090, which another program of the same machine uses). A server set up with `NEXUSWAVE_PORT` is not affected; clients that write the port have to follow.
