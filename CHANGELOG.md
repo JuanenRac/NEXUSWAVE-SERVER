@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Route contract tests (`tests/routes.test.ts`): the routes the express app really registers must equal the table in `docs/ROUTES.md` and, when NEXUSWAVE-API is next to the repository, the paths and methods of its OpenAPI file; the statuses the message route answers (202, 400, 401, 503) must all be declared there. A route added, removed or renamed without updating the documentation or the contract fails the test.
 - The project manifest states its level of evidence (`evidence`: `none`, nothing has been shown to work on a bench or in use) and whether the repository depends on hardware (`hardware_bound`: `false`).
 
 ### Changed
