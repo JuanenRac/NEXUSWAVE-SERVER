@@ -1,0 +1,22 @@
+# NEXUSWAVE-SERVER. Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
+[Unit]
+Description=NEXUSWAVE server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=nexuswave
+Group=nexuswave
+WorkingDirectory=/opt/nexuswave/server/current
+EnvironmentFile=/opt/nexuswave/etc/server.env
+ExecStart=/usr/bin/node dist/server.mjs
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+
+[Install]
+WantedBy=multi-user.target
