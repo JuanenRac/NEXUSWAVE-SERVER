@@ -2,6 +2,7 @@
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { once } from "node:events";
 import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
@@ -41,8 +42,16 @@ function documentedRoutes(): string[] {
   return found.sort();
 }
 
-const contractPath = here("../../NEXUSWAVE-API/openapi/nexuswave-server.openapi.json");
-const skipContract = existsSync(contractPath) ? false : "NEXUSWAVE-API is not next to this repository";
+const contractPath = here("../docs/contract/nexuswave-server.openapi.json");
+const recordPath = here("../docs/contract/SOURCE.json");
+
+test("the copy of the OpenAPI contract is the one recorded, so nobody edited it here", () => {
+  assert.ok(existsSync(contractPath), "docs/contract holds no copy of the contract; run tools/sync_contracts.py");
+  const text = readFileSync(contractPath, "utf8").replace(/\r\n/g, "\n");
+  const record = JSON.parse(readFileSync(recordPath, "utf8")) as { source: string; sha256: Record<string, string> };
+  assert.equal(record.source, "NEXUSWAVE-API");
+  assert.equal(createHash("sha256").update(text, "utf8").digest("hex"), record.sha256["nexuswave-server.openapi.json"]);
+});
 
 test("the registered routes are exactly the ones in docs/ROUTES.md", () => {
   const registered = registeredRoutes();
@@ -50,7 +59,7 @@ test("the registered routes are exactly the ones in docs/ROUTES.md", () => {
   assert.deepEqual(registered, documentedRoutes());
 });
 
-test("the registered routes are exactly the paths of the OpenAPI contract", { skip: skipContract }, () => {
+test("the registered routes are exactly the paths of the OpenAPI contract", () => {
   const contract = JSON.parse(readFileSync(contractPath, "utf8")) as { paths: Record<string, Record<string, unknown>> };
   const declared: string[] = [];
   for (const [path, methods] of Object.entries(contract.paths)) {
@@ -59,7 +68,7 @@ test("the registered routes are exactly the paths of the OpenAPI contract", { sk
   assert.deepEqual(registeredRoutes(), declared.sort());
 });
 
-test("every status the message route answers is declared in the OpenAPI contract", { skip: skipContract }, async () => {
+test("every status the message route answers is declared in the OpenAPI contract", async () => {
   const contract = JSON.parse(readFileSync(contractPath, "utf8")) as {
     paths: Record<string, { post: { responses: Record<string, unknown> } }>;
   };
