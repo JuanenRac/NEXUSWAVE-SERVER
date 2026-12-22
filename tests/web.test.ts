@@ -12,7 +12,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { WebSocket } from "ws";
+import { AuditLog } from "../src/accounts/audit";
+import { Sessions } from "../src/accounts/sessions";
 import { createApp } from "../src/app";
+import { noChain } from "../src/chain";
+import { FailureLimiter } from "../src/limiter";
+import { ReadGuard, trustProxy } from "../src/access";
 import { attachEvents } from "../src/events";
 import { NodeRegistry } from "../src/registry";
 import { studioFile, webServer } from "../src/web/server";
@@ -63,8 +68,13 @@ test("the front serves Studio and passes the API and the events on", { skip: !wi
   await writeFile(join(root, "index.html"), "<p>studio</p>");
 
   const registry = new NodeRegistry();
-  const upstream = createServer(createApp(registry, "i".repeat(24)));
+  const admin = "a".repeat(24);
+  const audit = new AuditLog();
+  const app = createApp(registry, "i".repeat(24), () => {}, noChain, new FailureLimiter(), new ReadGuard(),
+    { adminToken: admin, backend: null, limiter: new FailureLimiter() }, { users: null, sessions: new Sessions(), audit });
+  const upstream = createServer(app);
   attachEvents(upstream, () => '{"type":"state","nodes":[]}', 4);
+  trustProxy(upstream, "127.0.0.1");
   await new Promise<void>((done) => upstream.listen(0, "127.0.0.1", done));
   const web = webServer({ cert: readFileSync(cert), key: readFileSync(key), root, upstream: new URL(`http://127.0.0.1:${(upstream.address() as AddressInfo).port}`) });
   await new Promise<void>((done) => web.listen(0, "127.0.0.1", done));
@@ -85,6 +95,12 @@ test("the front serves Studio and passes the API and the events on", { skip: !wi
   assert.equal((await get(port, "/healthz")).text, '{"status":"ok"}');
   assert.equal((await get(port, "/api/v1/nodes?x=1")).text, '{"nodes":[]}');
   assert.equal((await get(port, "/api/v1/messages", "POST", "{}", { "content-type": "application/json" })).status, 401);
+
+  // A body of the size of the largest restore goes through whole: the server answers about its content, not about its size.
+  const large = JSON.stringify({ confirm: "no", backup: "x".repeat(899 * 1024) });
+  const restore = await get(port, "/api/v1/restore", "POST", large, { "content-type": "application/json", authorization: `Bearer ${admin}` });
+  assert.notEqual(restore.status, 413);
+  assert.notEqual(restore.status, 502);
 
   const socket = new WebSocket(`wss://127.0.0.1:${port}/api/v1/events`, { rejectUnauthorized: false, origin: `https://127.0.0.1:${port}` });
   const first = await new Promise<string>((done, fail) => {

@@ -48,15 +48,16 @@ jobs:
           tar -czf "out/nexuswave-studio-$version.tgz" -C studio dist
           (cd out && sha256sum ./*.tgz | sed 's| \./| |' > SHA256SUMS)
           echo "VERSION=$version" >> "$GITHUB_ENV"
-          sudo ln -sfn "$(command -v node)" /usr/bin/node
+          echo "NODE_PATH_22=$(command -v node)" >> "$GITHUB_ENV"
 
       - name: Plan, then install
         run: |
           set -euo pipefail
-          args=(--server "out/nexuswave-server-$VERSION.tgz" --studio "out/nexuswave-studio-$VERSION.tgz")
+          args=(--node "$NODE_PATH_22" --server "out/nexuswave-server-$VERSION.tgz" --studio "out/nexuswave-studio-$VERSION.tgz")
           ./deploy/install.sh --plan "${args[@]}"
           test ! -e /opt/nexuswave
-          sudo ./deploy/install.sh "${args[@]}"
+          sudo ./deploy/install.sh "${args[@]}" | tee install.log
+          if grep -E '[0-9a-f]{48}' install.log; then echo "::error::a token was printed"; exit 1; fi
 
       - name: Check what answers
         run: |
@@ -67,9 +68,15 @@ jobs:
           curl -fsS --cacert ca.crt "$url/healthz"
           curl -fsS --cacert ca.crt "$url/" | grep -F "<p>studio</p>"
           test "$(curl -s -o /dev/null -w '%{http_code}' --cacert ca.crt "$url/api/v1/nodes")" = 401
-          token="$(sudo sed -n 's/^NEXUSWAVE_READ_TOKEN=//p' /opt/nexuswave/etc/server.env)"
-          curl -fsS --cacert ca.crt -H "authorization: Bearer $token" "$url/api/v1/nodes"
           sudo ss -ltn | grep -F '127.0.0.1:18543'
+          # An account can be made with the administrator token, and the audit log names the client, not the front.
+          admin="$(sudo sed -n 's/^NEXUSWAVE_ADMIN_TOKEN=//p' /opt/nexuswave/etc/server.env)"
+          curl -fsS --cacert ca.crt -H "authorization: Bearer $admin" -H 'content-type: application/json' \
+            -d '{"name":"check","password":"only-for-this-run-123","role":"admin"}' "$url/api/v1/users"
+          # Reading needs a signed in account.
+          session="$(curl -fsS --cacert ca.crt -H 'content-type: application/json' -d '{"name":"check","password":"only-for-this-run-123"}' "$url/api/v1/login" | jq -r .token)"
+          curl -fsS --cacert ca.crt -H "authorization: Bearer $session" "$url/api/v1/nodes"
+          curl -fsS --cacert ca.crt -H "authorization: Bearer $admin" -H 'x-real-ip: 192.0.2.9' "$url/api/v1/audit" | grep -F '"address":"127.0.0.1"'
 
       - name: A second run keeps the settings and the certificate
         run: |

@@ -11,7 +11,8 @@
 #   --https-port N     18543        --api-port N   18190 (the server itself, on this machine only)
 #   --name NAME        one more name or address for the certificate (may be repeated)
 #   --cert F --key F   a certificate of yours instead of a self-signed one
-#   --open-read        no read token: whoever reaches the console reads
+#   --node PATH        the node program to run with, 22 or later, its npm beside it (default /usr/bin/node)
+#   --read-token       also make a read token, for programs that cannot sign in
 #   --public-key HEX   the public key update packages must be signed with (updating stays switched off)
 #
 # A second run keeps the settings and the certificate. It never touches the firewall or the settings of other software.
@@ -29,7 +30,8 @@ web_host=127.0.0.1
 names=()
 cert=""
 key=""
-open_read=0
+with_read_token=0
+node=""
 public_key=""
 asked=() # options that only count on a first installation
 usage() { echo "$1" >&2; exit 2; }
@@ -37,8 +39,8 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --plan) plan=1 ;;
     --lan) web_host=0.0.0.0; asked+=("--lan") ;;
-    --open-read) open_read=1; asked+=("--open-read") ;;
-    --server | --studio | --api-port | --https-port | --name | --cert | --key | --public-key)
+    --read-token) with_read_token=1; asked+=("--read-token") ;;
+    --server | --studio | --api-port | --https-port | --name | --cert | --key | --public-key | --node)
       [ $# -ge 2 ] || usage "$1 needs a value"
       case "$1" in
         --server) server="$2" ;;
@@ -48,6 +50,7 @@ while [ $# -gt 0 ]; do
         --name) names+=("$2") ;;
         --cert) cert="$2" ;;
         --key) key="$2" ;;
+        --node) node="$2" ;;
         --public-key) public_key="$2"; asked+=("--public-key") ;;
       esac
       shift ;;
@@ -74,6 +77,15 @@ done
 for name in ${names[@]+"${names[@]}"}; do [[ "$name" =~ ^[A-Za-z0-9.:-]+$ ]] || usage "not a name or an address: $name"; done
 if [ -n "$cert$key" ] && { [ -z "$cert" ] || [ -z "$key" ]; }; then usage "--cert and --key go together"; fi
 [ -z "$public_key" ] || [[ "$public_key" =~ ^[0-9a-fA-F]{64}$ ]] || usage "--public-key is 64 hexadecimal digits"
+# A second run without --node keeps the node the units already use.
+if [ -z "$node" ] && [ -r "$units/nexuswave-server.service" ]; then
+  node="$(sed -n 's/^ExecStart=\([^ ]*\) .*/\1/p' "$units/nexuswave-server.service" | tail -n 1)"
+fi
+node="${node:-/usr/bin/node}"
+# The services cannot see the home folders.
+{ [[ "$node" =~ ^/[A-Za-z0-9._/+-]+$ ]] && [[ ! "$node" =~ ^/(home|root)/ ]]; } || usage "--node is the full path of a node program outside /home and /root"
+node_dir="$(dirname "$node")"
+npm="$node_dir/npm"
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 # A setting of a file written by an earlier run; empty when there is none or it cannot be read.
@@ -116,10 +128,10 @@ check_package() { # file
 echo "checks:"
 if [ "$(uname -m)" = aarch64 ]; then ok "arm64"; else warn "this machine is $(uname -m), not arm64"; fi
 if command -v systemctl >/dev/null 2>&1; then ok "systemd"; else fail "systemctl is not there"; fi
-if [ -x /usr/bin/node ] && [ "$(/usr/bin/node -p 'process.versions.node.split(".")[0]')" -ge 22 ]; then
-  ok "Node.js $(/usr/bin/node -v)"
-else fail "Node.js 22 or later is needed in /usr/bin/node"; fi
-if command -v npm >/dev/null 2>&1; then ok "npm (the dependencies are fetched from the npm registry)"; else fail "npm is needed"; fi
+if [ -x "$node" ] && [ "$("$node" -p 'process.versions.node.split(".")[0]')" -ge 22 ]; then
+  ok "Node.js $("$node" -v) in $node"
+else fail "Node.js 22 or later is needed in $node (--node PATH)"; fi
+if [ -x "$npm" ]; then ok "npm beside it (the dependencies are fetched from the npm registry)"; else fail "npm is needed in $node_dir"; fi
 if [ -z "$cert" ] && [ ! -e "$prefix/etc/tls/server.crt" ]; then
   if command -v openssl >/dev/null 2>&1; then ok "openssl"; else fail "openssl is needed to make the certificate"; fi
 fi
@@ -140,8 +152,6 @@ check_port "$https_port" nexuswave-web.service
 if [ "$first_run" = 0 ]; then
   ok "installed already: the settings in $prefix/etc are kept"
   [ ${#asked[@]} -eq 0 ] || warn "not applied to the settings already there: ${asked[*]}"
-elif [ "$open_read" = 1 ] && [ "$web_host" != 127.0.0.1 ]; then
-  warn "--open-read with --lan: whoever reaches port $https_port reads"
 fi
 current="$(readlink "$prefix/server/current" 2>/dev/null || true)"
 [ -z "$current" ] || echo "  note  server $(basename "$current") -> $server_version"
@@ -186,7 +196,7 @@ install_release() { # component package version
 }
 
 install_release server "$server" "$server_version"
-run npm ci --omit=dev --ignore-scripts --no-audit --no-fund --prefix "$prefix/server/releases/$server_version"
+run env "PATH=$node_dir:$PATH" "$npm" ci --omit=dev --ignore-scripts --no-audit --no-fund --prefix "$prefix/server/releases/$server_version"
 if [ -n "$studio" ]; then install_release studio "$studio" "$studio_version"; fi
 
 run install -d -m 0750 -g nexuswave "$prefix/etc"
@@ -194,13 +204,17 @@ run install -d -m 0700 "$prefix/etc/tls"
 run install -d -m 0755 "$prefix/maintenance" "$prefix/web"
 run install -d -m 0700 "$prefix/maintenance/state"
 
-# The settings are written once. Updating starts switched off.
+# The settings are written once. Updating starts switched off. The tokens are made on this machine and only written to
+# server.env; they are never printed.
+secret() {
+  if [ "$plan" = 1 ]; then echo "<48 random hexadecimal digits, made at installation>"
+  else od -An -N24 -tx1 /dev/urandom | tr -d ' \n'; fi
+}
 read_token=""
-if [ "$open_read" = 0 ]; then
-  if [ "$plan" = 1 ]; then read_token="<48 random hexadecimal digits, made at installation>"
-  elif [ "$first_run" = 1 ]; then read_token="$(od -An -N24 -tx1 /dev/urandom | tr -d ' \n')"; fi
-fi
-write_once "$prefix/etc/server.env" 0640 NEXUSWAVE_HOST=127.0.0.1 "NEXUSWAVE_PORT=$api_port" "NEXUSWAVE_READ_TOKEN=$read_token" NEXUSWAVE_ADMIN_TOKEN= NEXUSWAVE_UPDATE=
+if [ "$with_read_token" = 1 ]; then read_token="$(secret)"; fi
+admin_token="$(secret)"
+write_once "$prefix/etc/server.env" 0640 NEXUSWAVE_HOST=127.0.0.1 "NEXUSWAVE_PORT=$api_port" "NEXUSWAVE_READ_TOKEN=$read_token" "NEXUSWAVE_ADMIN_TOKEN=$admin_token" NEXUSWAVE_UPDATE= \
+  NEXUSWAVE_REQUIRE_LOGIN=1 NEXUSWAVE_TRUSTED_PROXY=127.0.0.2
 write_once "$prefix/etc/maintenance.env" 0600 "NEXUSWAVE_PORT=$api_port" NEXUSWAVE_MAINT_GITHUB= NEXUSWAVE_MAINT_PACKAGE= "NEXUSWAVE_UPDATE_PUBLIC_KEY=$public_key"
 write_once "$prefix/etc/web.env" 0640 "NEXUSWAVE_WEB_HOST=$web_host" "NEXUSWAVE_WEB_PORT=$https_port" "NEXUSWAVE_WEB_UPSTREAM=http://127.0.0.1:$api_port" \
   "NEXUSWAVE_WEB_ROOT=$prefix/studio/current/dist" NEXUSWAVE_WEB_SOURCE=127.0.0.2
@@ -220,9 +234,16 @@ fi
 
 release="$prefix/server/releases/$server_version"
 run install -m 0644 "$release/dist/web.mjs" "$prefix/web/web.mjs"
+# The units are written with the node chosen above.
+render() { sed -e "s|^ExecStart=/usr/bin/node |ExecStart=$node |" -e "s|^Environment=PATH=|Environment=PATH=$node_dir:|" "$1"; }
 for unit in nexuswave-server nexuswave-web nexuswave-maintenance; do
-  run install -m 0644 "$here/$unit.service" "$units/$unit.service"
-  [ "$plan" = 0 ] || sed -n '/^\[Unit\]/,$p' "$here/$unit.service" | sed 's/^/        /'
+  if [ "$plan" = 1 ]; then
+    echo "  + write $units/$unit.service:"
+    render "$here/$unit.service" | sed -n '/^\[Unit\]/,$p' | sed 's/^/        /'
+  else
+    render "$here/$unit.service" >"$units/$unit.service"
+    chmod 0644 "$units/$unit.service"
+  fi
 done
 run systemctl daemon-reload
 # A package from before the helper existed has none: the server runs and updating stays unavailable.
@@ -245,10 +266,10 @@ fi
 
 answers=0
 for _ in $(seq 1 30); do
-  if NODE_TLS_REJECT_UNAUTHORIZED=0 /usr/bin/node -e 'fetch(process.argv[1]).then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))' \
+  if NODE_TLS_REJECT_UNAUTHORIZED=0 "$node" -e 'fetch(process.argv[1]).then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))' \
     "https://127.0.0.1:$https_port/healthz" 2>/dev/null; then answers=1; break; fi
   sleep 1
 done
 [ "$answers" = 1 ] || { echo "installed, but https://127.0.0.1:$https_port/healthz does not answer: see journalctl -u nexuswave-server -u nexuswave-web" >&2; exit 1; }
-echo "done: https://$(hostname):$https_port (settings in $prefix/etc; the read token is in server.env)"
+echo "done: https://$(hostname):$https_port (settings in $prefix/etc; sign in is required: create the first account with the administrator token of server.env)"
 openssl x509 -in "$prefix/etc/tls/server.crt" -noout -fingerprint -sha256 2>/dev/null || true

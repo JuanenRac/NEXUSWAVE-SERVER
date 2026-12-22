@@ -26,7 +26,7 @@ function registeredRoutes(): string[] {
   const found: string[] = [];
   for (const layer of stack) {
     if (layer.route === undefined) continue;
-    for (const method of Object.keys(layer.route.methods)) found.push(`${method.toUpperCase()} ${layer.route.path}`);
+    for (const method of Object.keys(layer.route.methods)) found.push(`${method.toUpperCase()} ${layer.route.path.replace(/:(\w+)/g, "{$1}")}`);
   }
   return found.sort();
 }

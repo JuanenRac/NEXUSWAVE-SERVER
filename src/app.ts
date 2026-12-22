@@ -2,7 +2,11 @@
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 
 import express, { type Express, type NextFunction, type Request, type Response } from "express";
-import { ReadGuard, sameText } from "./access";
+import { clientAddress, ReadGuard, sameText } from "./access";
+import { AuditLog } from "./accounts/audit";
+import type { Accounts } from "./accounts/guard";
+import { registerAccountRoutes } from "./accounts/routes";
+import { Sessions } from "./accounts/sessions";
 import { MESSAGE_MAX_BYTES, parseEnvelope } from "./contracts";
 import { noChain, type ChainSource } from "./chain";
 import { FailureLimiter } from "./limiter";
@@ -18,12 +22,14 @@ export function createApp(
   limiter: FailureLimiter = new FailureLimiter(),
   reads: ReadGuard = new ReadGuard(),
   updates?: UpdateOptions,
+  accounts: Accounts = { users: null, sessions: new Sessions(), audit: new AuditLog() },
+  onRestore: () => void = () => {},
 ): Express {
   const app = express();
   app.disable("x-powered-by");
   // The liveness route is the only read that never asks for the token.
   const readable = (request: Request, response: Response, next: NextFunction): void => {
-    const verdict = reads.check(request.headers.authorization, request.socket.remoteAddress ?? "");
+    const verdict = reads.check(request.headers.authorization, clientAddress(request));
     if (verdict.status === 200) {
       next();
     } else if (verdict.status === 429) {
@@ -50,7 +56,7 @@ export function createApp(
       response.status(503).json({ error: "ingest_disabled" });
       return;
     }
-    const client = request.socket.remoteAddress ?? "";
+    const client = clientAddress(request);
     const waitMs = limiter.retryAfterMs(client);
     if (waitMs > 0) {
       response.set("retry-after", String(Math.ceil(waitMs / 1000))).status(429).json({ error: "too_many_attempts" });
@@ -72,7 +78,18 @@ export function createApp(
     onChange();
     response.status(202).json({ accepted: message.msg_id });
   });
-  registerUpdateRoutes(app, updates);
+  const adminToken = updates?.adminToken ?? null;
+  registerUpdateRoutes(app, { adminToken: null, backend: null, ...updates, accounts });
+  registerAccountRoutes(app, {
+    accounts,
+    adminToken,
+    registry,
+    onRestore: () => {
+      onRestore();
+      onChange();
+    },
+    limiter: new FailureLimiter(),
+  });
   // The errors of the body parser, with the typed codes of the contract; no error answers with a stack trace.
   app.use((error: { type?: string; status?: number }, _request: Request, response: Response, next: NextFunction) => {
     if (error.type === "entity.too.large") {

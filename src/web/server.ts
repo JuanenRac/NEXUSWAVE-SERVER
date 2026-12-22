@@ -75,7 +75,9 @@ export async function studioFile(root: string, path: string): Promise<string | n
 export function webServer(options: WebOptions): Server {
   const { upstream, sourceAddress } = options;
   const toServer = (incoming: IncomingMessage) => {
-    const headers: OutgoingHttpHeaders = { ...incoming.headers, "x-forwarded-proto": "https" };
+    // Whatever the client sent in these headers is replaced: the server believes this front about them.
+    const client = (incoming.socket.remoteAddress ?? "").replace(/^::ffff:/i, "");
+    const headers: OutgoingHttpHeaders = { ...incoming.headers, "x-forwarded-proto": "https", "x-real-ip": client };
     return httpRequest({
       host: upstream.hostname, port: upstream.port || 80, method: incoming.method, path: incoming.url, headers,
       localAddress: sourceAddress, timeout: 200_000,

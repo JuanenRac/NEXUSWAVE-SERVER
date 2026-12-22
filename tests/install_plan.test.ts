@@ -21,10 +21,12 @@ test("a plan lists the checks, the steps and the settings, on ports of its own",
   await writeFile(server, tgz({ "dist/server.mjs": "", "dist/web.mjs": "" }));
   const plan = install("--plan", "--lan", "--server", server);
   assert.equal(plan.status, 0, plan.stderr);
-  for (const line of ["NEXUSWAVE_PORT=18190", "NEXUSWAVE_WEB_PORT=18543", "NEXUSWAVE_WEB_HOST=0.0.0.0", "nexuswave-web.service", "StateDirectory=nexuswave", "plan only: nothing was changed"]) {
+  for (const line of ["NEXUSWAVE_PORT=18190", "NEXUSWAVE_ADMIN_TOKEN=<48", "NEXUSWAVE_REQUIRE_LOGIN=1", "NEXUSWAVE_READ_TOKEN=\n", "NEXUSWAVE_TRUSTED_PROXY=127.0.0.2", "NEXUSWAVE_WEB_PORT=18543", "NEXUSWAVE_WEB_HOST=0.0.0.0", "nexuswave-web.service", "StateDirectory=nexuswave", "plan only: nothing was changed"]) {
     assert.ok(plan.stdout.includes(line), line);
   }
   assert.ok(!existsSync("/opt/nexuswave"), "a plan changes nothing");
+  assert.ok(install("--plan", "--server", server, "--node", "/opt/node22/bin/node").stdout.includes("ExecStart=/opt/node22/bin/node dist/server.mjs"));
+  assert.match(install("--plan", "--server", server, "--node", "/home/someone/node").stderr, /outside/);
   assert.match(install("--plan", "--server", server, "--api-port", "18543").stderr, /must differ/);
   assert.match(install("--plan", "--server", server, "--https-port", "80").stderr, /1024/);
   assert.match(install("--plan", "--server", join(root, "other.tgz")).stderr, /is named/);

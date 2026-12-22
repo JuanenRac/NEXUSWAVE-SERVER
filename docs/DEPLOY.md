@@ -4,7 +4,7 @@
 
 ## What it needs
 
-* Node.js 22 or later in `/usr/bin/node`, `npm`, `openssl`, `tar`.
+* Node.js 22 or later with its `npm`: `/usr/bin/node`, or another one given with `--node PATH` (outside `/home` and `/root`); a second run keeps it. `openssl`, `tar`.
 * Access to the npm registry: the dependencies of the server are fetched at installation.
 * The files of a release: `nexuswave-server-X.Y.Z.tgz`, `nexuswave-deploy-X.Y.Z.tgz` (the installer), `nexuswave-studio-X.Y.Z.tgz` and the `SHA256SUMS` of each repository.
 
@@ -24,7 +24,8 @@ sudo ./deploy/install.sh --lan --server nexuswave-server-X.Y.Z.tgz --studio nexu
 | `--https-port`, `--api-port` | 18543 and 18190 |
 | `--name NAME` | one more name or address in the certificate |
 | `--cert FILE --key FILE` | a certificate of yours |
-| `--open-read` | no read token |
+| `--node PATH` | the node program to run with |
+| `--read-token` | also make a read token |
 | `--public-key HEX` | the key update packages must be signed with |
 
 A second run keeps the settings and the certificate; options that write settings are reported as not applied.
@@ -36,7 +37,7 @@ A second run keeps the settings and the certificate; options that write settings
 | `/opt/nexuswave/server`, `/opt/nexuswave/studio` | the versions and the `current` link |
 | `/opt/nexuswave/web`, `/opt/nexuswave/maintenance` | the HTTPS front and the update helper |
 | `/opt/nexuswave/etc` | `server.env`, `web.env`, `maintenance.env`, `tls/` |
-| `/var/lib/nexuswave` | data of the server |
+| `/var/lib/nexuswave` | nodes, accounts and the audit log ([ACCOUNTS.md](ACCOUNTS.md)) |
 
 | Service | Runs as | Listens on |
 |---|---|---|
@@ -46,13 +47,13 @@ A second run keeps the settings and the certificate; options that write settings
 
 Port 80 and 443 are not used, no firewall rule is made and no configuration of other software is touched.
 
-## Certificate and token
+## Certificate, sign in and tokens
 
-The certificate is self-signed for this machine (825 days); the installer prints its SHA-256 fingerprint, to compare with what the browser shows before accepting it. The read token is made at installation: `sudo grep READ_TOKEN /opt/nexuswave/etc/server.env`. Programs on the same machine use `http://127.0.0.1:18190`; others use `https://<machine>:18543` and must trust the certificate.
+The certificate is self-signed for this machine (825 days); the installer prints its SHA-256 fingerprint, to compare with what the browser shows before accepting it. Reading needs a signed in account (`NEXUSWAVE_REQUIRE_LOGIN=1`). The administrator token is made on the machine at installation and never printed: `sudo grep ADMIN_TOKEN /opt/nexuswave/etc/server.env`; with it, create the first account in Studio ([ACCOUNTS.md](ACCOUNTS.md)). A program that cannot sign in needs a read token: `--read-token`, or `NEXUSWAVE_READ_TOKEN` in `server.env`; whoever has it reads without an account. Programs on the same machine use `http://127.0.0.1:18190`; others use `https://<machine>:18543` and must trust the certificate.
 
 No `Strict-Transport-Security` header is sent: it would apply to every port of the host name, and other programs of the machine may answer in plain HTTP.
 
-Wrong tokens that arrive over HTTPS are counted together for the whole network, apart from those of the machine itself.
+The HTTPS front tells the server the address of each client (`NEXUSWAVE_TRUSTED_PROXY`), so failed attempts are counted and audited per client.
 
 ## Removing it
 
