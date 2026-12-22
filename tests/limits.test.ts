@@ -152,6 +152,17 @@ test("the envelope accepts each channel of the contract and the limits of its fi
   }
 });
 
+test("the envelope follows the schema on the optional fields and on extra keys", () => {
+  assert.ok(parseEnvelope({ ...message, destination: "node-b", correlation_id: "c1", expires_ms: 0, result: "ack" }));
+  for (const result of ["ack", "nack", "done", "failed"]) assert.ok(parseEnvelope({ ...message, result }), result);
+  for (const result of ["ok", "", 1, null]) assert.equal(parseEnvelope({ ...message, result }), null, String(result));
+  for (const destination of ["", "A", "a_b", "a\n", 1, null]) assert.equal(parseEnvelope({ ...message, destination }), null, String(destination));
+  for (const correlation_id of [1, null, {}]) assert.equal(parseEnvelope({ ...message, correlation_id }), null, String(correlation_id));
+  for (const expires_ms of [-1, 1.5, "1", null]) assert.equal(parseEnvelope({ ...message, expires_ms }), null, String(expires_ms));
+  assert.equal(parseEnvelope({ ...message, extra: 1 }), null);
+  assert.equal(parseEnvelope({ ...message, source: "a\n" }), null);
+});
+
 test("the settings keep their bounds", () => {
   assert.equal(loadConfig({ NEXUSWAVE_PORT: "0" }).port, 0);
   assert.equal(loadConfig({ NEXUSWAVE_PORT: "65535" }).port, 65535);

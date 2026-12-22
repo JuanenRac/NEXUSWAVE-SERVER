@@ -15,7 +15,14 @@ export interface Envelope {
   timestamp_ms: number;
   source: string;
   payload: Record<string, unknown>;
+  destination?: string;
+  correlation_id?: string;
+  expires_ms?: number;
+  result?: (typeof RESULTS)[number];
 }
+
+export const RESULTS = ["ack", "nack", "done", "failed"] as const;
+const KEYS = new Set(["schema_version", "msg_type", "msg_id", "timestamp_ms", "source", "payload", "destination", "correlation_id", "expires_ms", "result"]);
 
 const NODE_ID = /^[a-z0-9][a-z0-9-]{0,62}$/;
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -28,5 +35,11 @@ export function parseEnvelope(value: unknown): Envelope | null {
   if (typeof msg_type !== "string" || !(CHANNELS as readonly string[]).includes(msg_type)) return null;
   if (typeof timestamp_ms !== "number" || !Number.isInteger(timestamp_ms) || timestamp_ms < 0) return null;
   if (typeof source !== "string" || !NODE_ID.test(source)) return null;
+  // The schema of the contract allows no other key and types the four optional ones.
+  if (Object.keys(value).some((key) => !KEYS.has(key))) return null;
+  if (value.destination !== undefined && (typeof value.destination !== "string" || !NODE_ID.test(value.destination))) return null;
+  if (value.correlation_id !== undefined && typeof value.correlation_id !== "string") return null;
+  if (value.expires_ms !== undefined && (typeof value.expires_ms !== "number" || !Number.isInteger(value.expires_ms) || value.expires_ms < 0)) return null;
+  if (value.result !== undefined && (typeof value.result !== "string" || !(RESULTS as readonly string[]).includes(value.result))) return null;
   return value as unknown as Envelope;
 }
