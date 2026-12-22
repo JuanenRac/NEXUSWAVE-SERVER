@@ -12,7 +12,7 @@ import { signedIn, type Accounts } from "./accounts/guard";
 import { Sessions } from "./accounts/sessions";
 import { Users } from "./accounts/users";
 import { createApp } from "./app";
-import { ChainFeed, connectChainFeed, noChain, simulatedChain } from "./chain";
+import { ChainFeed, connectChainFeed, noChain, simulatedChainFrom } from "./chain";
 import { loadConfig } from "./config";
 import { readEnvelope } from "./contracts";
 import { attachEvents } from "./events";
@@ -51,7 +51,7 @@ const state = (): string => JSON.stringify({ type: "state", nodes: registry.list
 let broadcast = (): void => {};
 // The chain comes from the simulation when that is asked for; otherwise from what the nodes publish over MQTT, and with no broker, empty.
 const chainFeed = new ChainFeed(config.chainStaleMs, config.chainMaxSkewMs);
-const chainSource = config.simulateChain ? simulatedChain : config.mqttUrl !== null ? chainFeed.source : noChain;
+const chainSource = config.simulateChain ? simulatedChainFrom(Date.now()) : config.mqttUrl !== null ? chainFeed.source : noChain;
 const limiter = new FailureLimiter(config.authMaxFailures, config.authWindowMs);
 // One guard for the routes and the event socket, so that both count the same failed reads.
 const reads = new ReadGuard(

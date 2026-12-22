@@ -7,6 +7,8 @@
 - Encrypted backup and restore of the accounts and the node list.
 - The node list survives a restart when there is a data folder. The contract copy was refreshed from NEXUSWAVE-API, whose matching change is needed. Nothing of this has been run on a real machine.
 - Updates from GitHub releases and from an uploaded package, for the server and for Studio (`docs/UPDATES.md`). Off by default and only for the administrator (`NEXUSWAVE_ADMIN_TOKEN`); a package is installed only when it is signed with the key set on the machine, is newer than what runs and holds what it says; a version that is not well afterwards is replaced by the previous one, and going back by hand is possible. New: the maintenance helper (`dist/maintenance.mjs`), the installer and systemd units (`deploy/`), the signing tool (`tools/sign_package.mjs`) and a simulator (`NEXUSWAVE_UPDATE_SIMULATE=1`). The contract copy was refreshed from NEXUSWAVE-API, whose matching change is needed. It has not been run on a real machine.
+- The simulated chain counts its RTP packets from the start of the server, not from 1970.
+
 - Screenshots in the eight READMEs, taken from the running software (`docs/screenshots/`); the captions say where the data comes from. The `Screenshots` workflow of NEXUSWAVE-DOCS takes them again.
 
 - The environment notes say how NEXUSWAVE-STUDIO and the clients of NEXUSWAVE-SDK send the read token.

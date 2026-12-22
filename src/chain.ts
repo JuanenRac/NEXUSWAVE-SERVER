@@ -28,10 +28,11 @@ const round = (value: number, decimals: number): number => Number(value.toFixed(
 /**
  * Two simulated nodes of the chain: an audio processor with the peak limiter off (the default) and an IP to MPX node
  * with the limiter on that acts on the loud passages. Values are a pure function of time. Nothing here was measured.
+ * The RTP counters count from startMs, the moment the simulated stream began, not from the epoch of the clock.
  */
-export const simulatedChain: ChainSource = (nowMs) => {
+export const simulatedChainFrom = (startMs: number): ChainSource => (nowMs) => {
   const seconds = nowMs / 1000;
-  const packets = Math.floor(nowMs / PACKET_MS);
+  const packets = Math.max(0, Math.floor((nowMs - startMs) / PACKET_MS));
   const loud = Math.sin(seconds / 9) > 0.6;
   const processor: ChainNode = {
     node_id: "audio-dsp-sim",
@@ -53,6 +54,9 @@ export const simulatedChain: ChainSource = (nowMs) => {
   };
   return { simulated: true, nodes: [processor, mpx] };
 };
+
+/** The simulation with its stream begun at moment 0, for the tests and the checks of the contract. */
+export const simulatedChain: ChainSource = simulatedChainFrom(0);
 
 /** Topic filter of the status that each node publishes (QoS 1, retained), as in the AsyncAPI file of the contract. */
 export const CHAIN_TOPIC_FILTER = "nexuswave/+/chain";
