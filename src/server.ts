@@ -5,7 +5,7 @@ import { connect } from "mqtt";
 import { createServer } from "node:http";
 import { WebSocket, WebSocketServer } from "ws";
 import { createApp } from "./app";
-import { noChain, simulatedChain } from "./chain";
+import { ChainFeed, connectChainFeed, noChain, simulatedChain } from "./chain";
 import { loadConfig } from "./config";
 import { parseEnvelope } from "./contracts";
 import { NodeRegistry } from "./registry";
@@ -17,7 +17,10 @@ const state = (): string => JSON.stringify({ type: "state", nodes: registry.list
 const broadcast = (): void => {
   for (const client of sockets.clients) if (client.readyState === WebSocket.OPEN) client.send(state());
 };
-const server = createServer(createApp(registry, config.ingestToken, broadcast, config.simulateChain ? simulatedChain : noChain));
+// The chain comes from the simulation when that is asked for; otherwise from what the nodes publish over MQTT, and with no broker, empty.
+const chainFeed = new ChainFeed(config.chainStaleMs);
+const chainSource = config.simulateChain ? simulatedChain : config.mqttUrl !== null ? chainFeed.source : noChain;
+const server = createServer(createApp(registry, config.ingestToken, broadcast, chainSource));
 
 server.on("upgrade", (request, socket, head) => {
   // Only same-machine or non-browser clients: a page of another origin must not read the state.
@@ -33,7 +36,10 @@ if (config.mqttUrl !== null) {
   const broker = connect(config.mqttUrl);
   broker.on("connect", () => broker.subscribe("nexuswave/+/#"));
   broker.on("error", (error) => console.error("MQTT:", error.message));
-  broker.on("message", (_topic, data) => {
+  if (!config.simulateChain) connectChainFeed(broker, chainFeed);
+  broker.on("message", (topic, data) => {
+    // The status of the chain is not an envelope: the feed takes it and the registry does not see it.
+    if (chainFeed.accepts(topic)) return;
     let value: unknown;
     try {
       value = JSON.parse(data.toString("utf8"));

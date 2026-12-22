@@ -53,3 +53,106 @@ export const simulatedChain: ChainSource = (nowMs) => {
   };
   return { simulated: true, nodes: [processor, mpx] };
 };
+
+/** Topic filter of the status that each node publishes (QoS 1, retained), as in the AsyncAPI file of the contract. */
+export const CHAIN_TOPIC_FILTER = "nexuswave/+/chain";
+export const CHAIN_QOS = 1;
+/** A node whose status is older than this is dropped from the answer (the default of the contract is 10 s). */
+export const CHAIN_STALE_MS = 10_000;
+
+const CHAIN_TOPIC = /^nexuswave\/([a-z0-9][a-z0-9-]{0,62})\/chain$/;
+const NODE_ID = /^[a-z0-9][a-z0-9-]{0,62}$/;
+const MAX_PAYLOAD_BYTES = 4096;
+const MAX_NODES = 256;
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
+const hasOnly = (value: Record<string, unknown>, keys: string[]): boolean =>
+  Object.keys(value).length === keys.length && keys.every((key) => key in value);
+const isCount = (value: unknown): value is number => typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+
+/** The node when the value follows ChainNode of the contract (closed objects, ranges, patterns), or null. */
+export function parseChainNode(value: unknown): ChainNode | null {
+  if (!isObject(value) || !hasOnly(value, ["node_id", "level_dbfs", "clock_drift_ppm", "rtp", "peak_limiter", "rds", "updated_ms"])) return null;
+  const { node_id, level_dbfs, clock_drift_ppm, rtp, peak_limiter, rds, updated_ms } = value;
+  if (typeof node_id !== "string" || !NODE_ID.test(node_id)) return null;
+  if (typeof level_dbfs !== "number" || !Number.isFinite(level_dbfs) || level_dbfs > 0) return null;
+  if (typeof clock_drift_ppm !== "number" || !Number.isFinite(clock_drift_ppm)) return null;
+  if (!isObject(rtp) || !hasOnly(rtp, ["received", "lost", "reordered"])) return null;
+  if (!isCount(rtp.received) || !isCount(rtp.lost) || !isCount(rtp.reordered)) return null;
+  if (!isObject(peak_limiter) || !hasOnly(peak_limiter, ["enabled", "active"])) return null;
+  if (typeof peak_limiter.enabled !== "boolean" || typeof peak_limiter.active !== "boolean") return null;
+  if (peak_limiter.active && !peak_limiter.enabled) return null;
+  if (!isObject(rds) || !hasOnly(rds, ["pi", "ps"])) return null;
+  if (typeof rds.pi !== "string" || !/^[0-9A-F]{4}$/.test(rds.pi) || typeof rds.ps !== "string" || rds.ps.length > 8) return null;
+  if (!isCount(updated_ms)) return null;
+  return {
+    node_id,
+    level_dbfs,
+    clock_drift_ppm,
+    rtp: { received: rtp.received, lost: rtp.lost, reordered: rtp.reordered },
+    peak_limiter: { enabled: peak_limiter.enabled, active: peak_limiter.active },
+    rds: { pi: rds.pi, ps: rds.ps },
+    updated_ms,
+  };
+}
+
+/**
+ * The status of the chain as the nodes publish it over MQTT: the last valid message of each node. A message is taken only when
+ * its topic is nexuswave/<node>/chain, its payload follows ChainNode and its node_id is the one of the topic; an empty retained
+ * payload (the way a broker clears a retained message) removes the node. The answer leaves out nodes older than staleMs and is
+ * never marked as simulated. The moment is a parameter so that tests are deterministic; nothing here opens a connection.
+ */
+export class ChainFeed {
+  private readonly nodes = new Map<string, ChainNode>();
+
+  constructor(private readonly staleMs: number = CHAIN_STALE_MS) {}
+
+  /** True when the topic is the chain topic of a node (the message is for this feed, whatever its payload). */
+  accepts(topic: string): boolean {
+    return CHAIN_TOPIC.test(topic);
+  }
+
+  /** Takes one message; returns true when it changed what the feed knows. */
+  handle(topic: string, payload: Uint8Array): boolean {
+    const match = CHAIN_TOPIC.exec(topic);
+    if (match === null) return false;
+    const id = match[1];
+    if (payload.length === 0) return this.nodes.delete(id);
+    if (payload.length > MAX_PAYLOAD_BYTES) return false;
+    let value: unknown;
+    try {
+      value = JSON.parse(Buffer.from(payload).toString("utf8"));
+    } catch {
+      return false;
+    }
+    const node = parseChainNode(value);
+    if (node === null || node.node_id !== id) return false;
+    const known = this.nodes.get(id);
+    // An older status that arrives late does not replace a newer one.
+    if (known !== undefined && node.updated_ms < known.updated_ms) return false;
+    if (known === undefined && this.nodes.size >= MAX_NODES) return false;
+    this.nodes.set(id, node);
+    return true;
+  }
+
+  /** The source for GET /api/v1/chain. */
+  readonly source: ChainSource = (nowMs) => {
+    const nodes = [...this.nodes.values()]
+      .filter((node) => nowMs - node.updated_ms <= this.staleMs)
+      .sort((a, b) => (a.node_id < b.node_id ? -1 : a.node_id > b.node_id ? 1 : 0));
+    return { simulated: false, nodes };
+  };
+}
+
+/** What the feed needs of an MQTT client; the client of the mqtt package has it, and a test gives a double. */
+export interface ChainMqttClient {
+  subscribe(topic: string, options: { qos: 0 | 1 | 2 }): unknown;
+  on(event: "message", listener: (topic: string, payload: Uint8Array) => void): unknown;
+}
+
+/** Subscribes to the chain topic with the QoS of the contract and feeds every message to the feed. */
+export function connectChainFeed(client: ChainMqttClient, feed: ChainFeed, onChange: () => void = () => {}): void {
+  client.subscribe(CHAIN_TOPIC_FILTER, { qos: CHAIN_QOS });
+  client.on("message", (topic, payload) => {
+    if (feed.handle(topic, payload)) onChange();
+  });
+}

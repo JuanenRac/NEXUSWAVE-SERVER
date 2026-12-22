@@ -7,6 +7,7 @@ export interface Config {
   ingestToken: string | null;
   mqttUrl: string | null;
   simulateChain: boolean;
+  chainStaleMs: number;
 }
 
 const LOOPBACK = new Set(["127.0.0.1", "::1", "localhost"]);
@@ -21,5 +22,16 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
   if (!LOOPBACK.has(host) && env.NEXUSWAVE_ALLOW_OPEN_READ !== "1") {
     throw new Error("NEXUSWAVE_HOST is not loopback: set NEXUSWAVE_ALLOW_OPEN_READ=1 to accept that reading has no login yet");
   }
-  return { host, port, ingestToken, mqttUrl: env.NEXUSWAVE_MQTT_URL || null, simulateChain: env.NEXUSWAVE_SIMULATE_CHAIN === "1" };
+  const chainStaleMs = Number(env.NEXUSWAVE_CHAIN_STALE_MS || "10000");
+  if (!Number.isInteger(chainStaleMs) || chainStaleMs < 1000 || chainStaleMs > 3_600_000) {
+    throw new Error("NEXUSWAVE_CHAIN_STALE_MS is a whole number of milliseconds from 1000 to 3600000");
+  }
+  return {
+    host,
+    port,
+    ingestToken,
+    mqttUrl: env.NEXUSWAVE_MQTT_URL || null,
+    simulateChain: env.NEXUSWAVE_SIMULATE_CHAIN === "1",
+    chainStaleMs,
+  };
 }
