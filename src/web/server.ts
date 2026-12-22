@@ -60,16 +60,22 @@ export async function studioFile(root: string, path: string): Promise<string | n
   }
   if (decoded.includes("\0") || decoded.includes("\\") || decoded.split("/").includes("..")) return null;
   const base = resolve(root);
-  const wanted = resolve(join(base, decoded));
-  if (wanted !== base && !wanted.startsWith(base + sep)) return null;
-  for (const file of [wanted, join(base, "index.html")]) {
-    try {
-      if ((await stat(file)).isFile()) return file;
-    } catch {
-      // not there
-    }
+  const wanted = join(base, decoded);
+  if (wanted !== base) {
+    // Everything read below the root has passed this check, the folder itself is never looked up by the request.
+    if (!wanted.startsWith(base + sep)) return null;
+    if (await isFile(wanted)) return wanted;
   }
-  return null;
+  const index = join(base, "index.html");
+  return (await isFile(index)) ? index : null;
+}
+
+async function isFile(file: string): Promise<boolean> {
+  try {
+    return (await stat(file)).isFile();
+  } catch {
+    return false;
+  }
 }
 
 export function webServer(options: WebOptions): Server {

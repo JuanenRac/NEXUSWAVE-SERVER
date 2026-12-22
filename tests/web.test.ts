@@ -31,9 +31,9 @@ const withOpenssl = (() => {
   }
 })();
 
-const get = (port: number, path: string, method = "GET", body = "", headers: Record<string, string> = {}) =>
+const get = (ca: Buffer, port: number, path: string, method = "GET", body = "", headers: Record<string, string> = {}) =>
   new Promise<{ status: number; headers: Record<string, unknown>; text: string }>((resolve, reject) => {
-    const outgoing = request({ host: "127.0.0.1", port, path, method, headers, rejectUnauthorized: false }, (response) => {
+    const outgoing = request({ host: "127.0.0.1", port, path, method, headers, ca }, (response) => {
       let text = "";
       response.setEncoding("utf8");
       response.on("data", (chunk) => (text += chunk));
@@ -52,7 +52,13 @@ test("Studio files never leave their folder", async () => {
   const dist = join(root, "dist");
   assert.equal(await studioFile(dist, "/assets/a.js"), join(dist, "assets", "a.js"));
   assert.equal(await studioFile(dist, "/some/view"), join(dist, "index.html"));
-  for (const path of ["/../secret", "/%2e%2e/secret", "/assets/..%2f..%2fsecret", "/..%5csecret", "/%00", "/%zz"]) {
+  assert.equal(await studioFile(dist, "/"), join(dist, "index.html"));
+  // An absolute path, and a sibling whose name starts like the root, stay below the root.
+  await mkdir(join(root, "dist-old"));
+  await writeFile(join(root, "dist-old", "x"), "no");
+  assert.equal(await studioFile(dist, `/${join(root, "secret").replaceAll("\\", "/")}`), join(dist, "index.html"));
+  assert.equal(await studioFile(dist, "//etc/passwd"), join(dist, "index.html"));
+  for (const path of ["/../dist-old/x", "/%2e%2e%2fdist-old%2fx", "/../secret", "/%2e%2e/secret", "/assets/..%2f..%2fsecret", "/..%5csecret", "/%00", "/%zz"]) {
     assert.equal(await studioFile(dist, path), null, path);
   }
 });
@@ -64,7 +70,7 @@ test("the front serves Studio and passes the API and the events on", { skip: !wi
   const conf = join(root, "openssl.cnf");
   await writeFile(conf, "[req]\ndistinguished_name=name\n[name]\n");
   execFileSync("openssl", ["req", "-config", conf, "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes", "-days", "1",
-    "-subj", "/CN=localhost", "-keyout", key, "-out", cert], { stdio: "ignore" });
+    "-subj", "/CN=localhost", "-addext", "subjectAltName=IP:127.0.0.1", "-keyout", key, "-out", cert], { stdio: "ignore" });
   await writeFile(join(root, "index.html"), "<p>studio</p>");
 
   const registry = new NodeRegistry();
@@ -76,7 +82,8 @@ test("the front serves Studio and passes the API and the events on", { skip: !wi
   attachEvents(upstream, () => '{"type":"state","nodes":[]}', 4);
   trustProxy(upstream, "127.0.0.1");
   await new Promise<void>((done) => upstream.listen(0, "127.0.0.1", done));
-  const web = webServer({ cert: readFileSync(cert), key: readFileSync(key), root, upstream: new URL(`http://127.0.0.1:${(upstream.address() as AddressInfo).port}`) });
+  const ca = readFileSync(cert);
+  const web = webServer({ cert: ca, key: readFileSync(key), root, upstream: new URL(`http://127.0.0.1:${(upstream.address() as AddressInfo).port}`) });
   await new Promise<void>((done) => web.listen(0, "127.0.0.1", done));
   const port = (web.address() as AddressInfo).port;
   t.after(() => {
@@ -86,23 +93,23 @@ test("the front serves Studio and passes the API and the events on", { skip: !wi
     upstream.close();
   });
 
-  const page = await get(port, "/");
+  const page = await get(ca, port, "/");
   assert.equal(page.status, 200);
   assert.equal(page.text, "<p>studio</p>");
   assert.equal(page.headers["x-frame-options"], "DENY");
   assert.equal(page.headers["strict-transport-security"], undefined);
-  assert.equal((await get(port, "/", "POST")).status, 405);
-  assert.equal((await get(port, "/healthz")).text, '{"status":"ok"}');
-  assert.equal((await get(port, "/api/v1/nodes?x=1")).text, '{"nodes":[]}');
-  assert.equal((await get(port, "/api/v1/messages", "POST", "{}", { "content-type": "application/json" })).status, 401);
+  assert.equal((await get(ca, port, "/", "POST")).status, 405);
+  assert.equal((await get(ca, port, "/healthz")).text, '{"status":"ok"}');
+  assert.equal((await get(ca, port, "/api/v1/nodes?x=1")).text, '{"nodes":[]}');
+  assert.equal((await get(ca, port, "/api/v1/messages", "POST", "{}", { "content-type": "application/json" })).status, 401);
 
   // A body of the size of the largest restore goes through whole: the server answers about its content, not about its size.
   const large = JSON.stringify({ confirm: "no", backup: "x".repeat(899 * 1024) });
-  const restore = await get(port, "/api/v1/restore", "POST", large, { "content-type": "application/json", authorization: `Bearer ${admin}` });
+  const restore = await get(ca, port, "/api/v1/restore", "POST", large, { "content-type": "application/json", authorization: `Bearer ${admin}` });
   assert.notEqual(restore.status, 413);
   assert.notEqual(restore.status, 502);
 
-  const socket = new WebSocket(`wss://127.0.0.1:${port}/api/v1/events`, { rejectUnauthorized: false, origin: `https://127.0.0.1:${port}` });
+  const socket = new WebSocket(`wss://127.0.0.1:${port}/api/v1/events`, { ca, origin: `https://127.0.0.1:${port}` });
   const first = await new Promise<string>((done, fail) => {
     socket.on("message", (data) => done(String(data)));
     socket.on("error", fail);
@@ -110,10 +117,10 @@ test("the front serves Studio and passes the API and the events on", { skip: !wi
   assert.equal(first, '{"type":"state","nodes":[]}');
   socket.terminate();
 
-  const other = new WebSocket(`wss://127.0.0.1:${port}/api/v1/events`, { rejectUnauthorized: false, origin: "https://elsewhere.example" });
+  const other = new WebSocket(`wss://127.0.0.1:${port}/api/v1/events`, { ca, origin: "https://elsewhere.example" });
   await new Promise<void>((done) => other.on("error", () => done()));
 
   upstream.closeAllConnections();
   upstream.close();
-  assert.equal((await get(port, "/healthz")).status, 502);
+  assert.equal((await get(ca, port, "/healthz")).status, 502);
 });

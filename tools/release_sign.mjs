@@ -59,7 +59,8 @@ try {
     if (createHash("sha256").update(readFileSync(join(source, match[2]))).digest("hex") !== match[1]) throw new Error(`${match[2]} does not match SHA256SUMS`);
     names.push(match[2]);
   }
-  const wanted = new RegExp(`^nexuswave-${component}-[0-9]+\\.[0-9]+\\.[0-9]+\\.tgz$`);
+  // Written out: no expression is built from what came on the command line.
+  const wanted = component === "server" ? /^nexuswave-server-[0-9]+\.[0-9]+\.[0-9]+\.tgz$/ : /^nexuswave-studio-[0-9]+\.[0-9]+\.[0-9]+\.tgz$/;
   const packages = names.filter((name) => wanted.test(name));
   if (packages.length !== 1) throw new Error(`expected one nexuswave-${component} package, found ${packages.length}`);
   const files = [...names, "SHA256SUMS", ...(existsSync(join(source, "build-manifest.json")) ? ["build-manifest.json"] : [])];
