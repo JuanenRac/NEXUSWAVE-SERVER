@@ -31,13 +31,13 @@ GPL-3.0-or-later - see LICENSE
 
 ---
 
-**Où en est le projet :** version 0.0.2. Au-delà de l'ébauche, il y a les premières pièces de la chaîne audio, essayées seulement avec des tests automatiques et en simulation ; les autres fonctions décrites ci-dessous sont prévues. Rien n'a été essayé sur du matériel réel.
+**Où en est le projet :** version 0.0.2. Au-delà du squelette, il y a les premiers éléments de la chaîne audio, des comptes facultatifs et des mises à jour désactivées par défaut, essayés seulement avec des tests automatiques et en simulation ; les autres fonctions ci-dessous sont prévues. Rien n'a été essayé sur du matériel réel.
 
 ## Vue d'ensemble
 
 NEXUSWAVE est une plateforme modulaire de nœuds, de sous-systèmes et d'outils pour générer, traiter, distribuer, surveiller et contrôler la radiodiffusion FM analogique. Elle travaille en MPX bande de base ; elle ne génère ni n'amplifie de RF.
 
-Le point qui expose l'API, conserve l'état des nœuds et coordonne les clients par HTTP, WebSocket et MQTT. Il n'est pas un point de défaillance unique de la diffusion : chaque nœud continue seul. Aujourd'hui : routes de santé et d'information, registre des nœuds en mémoire et validation des messages. Il sert aussi GET /api/v1/chain, l'état de la chaîne audio de chaque nœud, alimenté par ce que les nœuds publient par MQTT ou, sur demande, par des nœuds simulés ; rien n'a été mesuré sur du matériel réel.
+Le point qui expose l'API, conserve l'état des nœuds et coordonne les clients par HTTP, WebSocket et MQTT. Il n'est pas un point de défaillance unique de la diffusion : chaque nœud continue seul. Aujourd'hui : routes de santé et d'information, registre des nœuds, validation des messages, comptes facultatifs et mises à jour désactivées par défaut. Il sert aussi GET /api/v1/chain, l'état de la chaîne audio de chaque nœud, alimenté par ce que les nœuds publient par MQTT ou, sur demande, par des nœuds simulés ; rien n'a été mesuré sur du matériel réel. Avec un dossier de données, il conserve la liste des nœuds d'un redémarrage à l'autre et peut avoir des comptes (administrateur, technicien, opérateur et observateur), des sessions, un second facteur désactivé par défaut, un journal d'audit ainsi que la sauvegarde et la restauration chiffrées ; le jeton de lecture et la connexion pour lire sont facultatifs et désactivés par défaut dans le serveur ; l'installateur active la connexion pour lire. Il peut se mettre à jour, ainsi que Studio, depuis les releases GitHub ou depuis un paquet signé : les deux voies sont désactivées par défaut et réservées à l'administrateur. Rien de cela n'a été exécuté sur une machine réelle ; voir docs/ACCOUNTS.md, docs/UPDATES.md et CHANGELOG.md.
 
 ## Captures d'écran
 
@@ -53,7 +53,7 @@ Le point qui expose l'API, conserve l'état des nœuds et coordonne les clients 
 
 | Domaine | État | Signification |
 |---|---|---|
-| Logiciel | 🟠 | Écrit en partie : l'état de la chaîne audio est fait et essayé en simulation ; les autres fonctions prévues ne sont pas écrites. |
+| Logiciel | 🟠 | Écrit en partie : l'état de la chaîne audio, le jeton de lecture, les comptes et les mises à jour sont écrits et essayés seulement avec des tests et en simulation ; d'autres fonctions prévues ne sont pas écrites. |
 | Tests | 🟠 | Tests automatiques avec des données synthétiques et des doublures ; ni matériel réel, ni vrai broker, ni navigateur. |
 | Matériel | 🔴 | Rien n'a tourné sur du matériel réel. |
 | Documentation | 🟠 | Huit README et premières notes ; elle grandira avec le code. |
@@ -62,7 +62,7 @@ Le point qui expose l'API, conserve l'état des nœuds et coordonne les clients 
 
 - Registre et état des nœuds par HTTP et MQTT
 - Événements en direct par WebSocket
-- Authentification et rôles (pas encore écrits)
+- Comptes facultatifs avec rôles, second facteur, journal d'audit et sauvegarde chiffrée
 
 ## Architecture
 

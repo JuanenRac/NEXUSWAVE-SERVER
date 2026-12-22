@@ -31,13 +31,13 @@ GPL-3.0-or-later - see LICENSE
 
 ---
 
-**Dónde está:** versión 0.0.2. Además del esqueleto hay las primeras piezas de la cadena de audio, probadas solo con pruebas automáticas y en simulación; el resto de las funciones de abajo están previstas. Nada se ha probado en hardware real.
+**Dónde está:** versión 0.0.2. Más allá del esqueleto hay las primeras piezas de la cadena de audio, cuentas opcionales y actualizaciones apagadas por defecto, probadas solo con pruebas automáticas y en simulación; el resto de las funciones de abajo está previsto. Nada se ha probado en hardware real.
 
 ## Resumen
 
 NEXUSWAVE es una plataforma modular de nodos, subsistemas y herramientas para generar, procesar, distribuir, supervisar y controlar radiodifusión FM analógica. Trabaja con MPX en banda base; no genera ni amplifica RF.
 
-El punto que expone la API, guarda el estado de los nodos y coordina clientes por HTTP, WebSocket y MQTT. No es un punto único de fallo de la emisión: cada nodo sigue funcionando solo. Hoy tiene rutas de salud e información, un registro de nodos en memoria y validación de mensajes. También sirve GET /api/v1/chain, el estado de la cadena de audio de cada nodo, alimentado por lo que publican los nodos por MQTT o, a petición, por nodos simulados; no se ha medido en equipos reales.
+El punto que expone la API, guarda el estado de los nodos y coordina clientes por HTTP, WebSocket y MQTT. No es un punto único de fallo de la emisión: cada nodo sigue funcionando solo. Hoy tiene rutas de salud e información, un registro de nodos, validación de mensajes, cuentas opcionales y actualizaciones apagadas por defecto. También sirve GET /api/v1/chain, el estado de la cadena de audio de cada nodo, alimentado por lo que publican los nodos por MQTT o, a petición, por nodos simulados; no se ha medido en equipos reales. Con una carpeta de datos conserva la lista de nodos entre reinicios y puede tener cuentas (administrador, técnico, operador y observador), sesiones, un segundo factor apagado por defecto, un registro de auditoría y copia y restauración cifradas; el token de lectura y el inicio de sesión para leer son opcionales y están apagados por defecto en el servidor; el instalador enciende el inicio de sesión para leer. Puede actualizarse a sí mismo y a Studio desde las releases de GitHub o desde un paquete firmado: las dos vías están apagadas por defecto y son solo para el administrador. Nada de esto se ha ejecutado en una máquina real; ver docs/ACCOUNTS.md, docs/UPDATES.md y CHANGELOG.md.
 
 ## Capturas de pantalla
 
@@ -53,7 +53,7 @@ El punto que expone la API, guarda el estado de los nodos y coordina clientes po
 
 | Área | Estado | Qué significa aquí |
 |---|---|---|
-| Software | 🟠 | Escrito en parte: el estado de la cadena de audio está hecho y probado en simulación; el resto de las funciones previstas no está escrito. |
+| Software | 🟠 | Escrito en parte: el estado de la cadena de audio, el token de lectura, las cuentas y las actualizaciones están escritos y probados solo con pruebas y en simulación; otras funciones previstas no están escritas. |
 | Pruebas | 🟠 | Pruebas automáticas con datos sintéticos y dobles; sin equipos reales, sin broker real y sin navegador. |
 | Hardware | 🔴 | Nada ha funcionado en hardware real. |
 | Documentación | 🟠 | Ocho README y primeras notas; crecerá con el código. |
@@ -62,7 +62,7 @@ El punto que expone la API, guarda el estado de los nodos y coordina clientes po
 
 - Registro y estado de nodos por HTTP y MQTT
 - Eventos en vivo por WebSocket
-- Autenticación y roles (aún sin escribir)
+- Cuentas opcionales con roles, segundo factor, registro de auditoría y copia de seguridad cifrada
 
 ## Arquitectura
 

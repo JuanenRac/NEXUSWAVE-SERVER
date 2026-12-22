@@ -31,13 +31,13 @@ GPL-3.0-or-later - see LICENSE
 
 ---
 
-**Stand:** Version 0.0.2. Über das Grundgerüst hinaus gibt es die ersten Teile der Audiokette, nur mit automatischen Tests und in der Simulation erprobt; die übrigen unten beschriebenen Funktionen sind geplant. Nichts wurde auf echter Hardware erprobt.
+**Stand:** Version 0.0.2. Über das Grundgerüst hinaus gibt es die ersten Teile der Audiokette, optionale Konten und standardmäßig ausgeschaltete Aktualisierungen, nur mit automatischen Tests und in der Simulation erprobt; die übrigen unten genannten Funktionen sind geplant. Auf echter Hardware wurde nichts erprobt.
 
 ## Überblick
 
 NEXUSWAVE ist eine modulare Plattform aus Knoten, Teilsystemen und Werkzeugen, um analogen UKW-Rundfunk zu erzeugen, zu verarbeiten, zu verteilen, zu überwachen und zu steuern. Sie arbeitet mit MPX im Basisband; sie erzeugt und verstärkt kein HF-Signal.
 
-Die Stelle, die die API bereitstellt, den Zustand der Knoten hält und Clients über HTTP, WebSocket und MQTT koordiniert. Sie ist kein einzelner Ausfallpunkt der Ausstrahlung: Jeder Knoten arbeitet selbstständig weiter. Heute gibt es Zustands- und Info-Routen, ein Knotenregister im Speicher und Nachrichtenprüfung. Außerdem liefert er GET /api/v1/chain, den Zustand der Audiokette jedes Knotens, gespeist von dem, was die Knoten über MQTT veröffentlichen, oder auf Wunsch von simulierten Knoten; an echten Geräten wurde nichts gemessen.
+Die Stelle, die die API bereitstellt, den Zustand der Knoten hält und Clients über HTTP, WebSocket und MQTT koordiniert. Sie ist kein einzelner Ausfallpunkt der Ausstrahlung: Jeder Knoten arbeitet selbstständig weiter. Heute gibt es Zustands- und Info-Routen, ein Knotenregister, Nachrichtenprüfung, optionale Konten und standardmäßig ausgeschaltete Aktualisierungen. Außerdem liefert er GET /api/v1/chain, den Zustand der Audiokette jedes Knotens, gespeist von dem, was die Knoten über MQTT veröffentlichen, oder auf Wunsch von simulierten Knoten; an echten Geräten wurde nichts gemessen. Mit einem Datenordner behält er die Knotenliste über Neustarts und kann Konten (Administrator, Techniker, Bediener und Beobachter), Sitzungen, einen standardmäßig ausgeschalteten zweiten Faktor, ein Protokoll sowie verschlüsselte Sicherung und Wiederherstellung haben; Lese-Token und Anmeldung zum Lesen sind optional und im Server standardmäßig aus; das Installationsprogramm schaltet die Anmeldung zum Lesen ein. Er kann sich selbst und Studio aus GitHub-Releases oder aus einem signierten Paket aktualisieren: beide Wege sind standardmäßig aus und nur für den Administrator. Nichts davon lief auf einer echten Maschine; siehe docs/ACCOUNTS.md, docs/UPDATES.md und CHANGELOG.md.
 
 ## Bildschirmfotos
 
@@ -53,7 +53,7 @@ Die Stelle, die die API bereitstellt, den Zustand der Knoten hält und Clients �
 
 | Bereich | Stand | Bedeutung |
 |---|---|---|
-| Software | 🟠 | Teilweise geschrieben: der Zustand der Audiokette ist fertig und in der Simulation erprobt; die übrigen geplanten Funktionen fehlen. |
+| Software | 🟠 | Teilweise geschrieben: Zustand der Audiokette, Lese-Token, Konten und Aktualisierungen sind geschrieben und nur mit Tests und in der Simulation erprobt; andere geplante Funktionen fehlen. |
 | Tests | 🟠 | Automatische Tests mit synthetischen Daten und Ersatzobjekten; keine echten Geräte, kein echter Broker und kein Browser. |
 | Hardware | 🔴 | Nichts lief auf echter Hardware. |
 | Dokumentation | 🟠 | Acht README und erste Notizen; wächst mit dem Code. |
@@ -62,7 +62,7 @@ Die Stelle, die die API bereitstellt, den Zustand der Knoten hält und Clients �
 
 - Knotenregister und Zustand über HTTP und MQTT
 - Live-Ereignisse über WebSocket
-- Anmeldung und Rollen (noch nicht geschrieben)
+- Optionale Konten mit Rollen, zweitem Faktor, Protokoll und verschlüsselter Sicherung
 
 ## Architektur
 
