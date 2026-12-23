@@ -6,17 +6,20 @@
 
 * Node.js 22 or later with its `npm`: `/usr/bin/node`, or another one given with `--node PATH` (outside `/home` and `/root`); a second run keeps it. `openssl`, `tar`.
 * Access to the npm registry: the dependencies of the server are fetched at installation.
-* The files of a release: `nexuswave-server-X.Y.Z.tgz`, `nexuswave-deploy-X.Y.Z.tgz` (the installer), `nexuswave-studio-X.Y.Z.tgz` and the `SHA256SUMS` of each repository.
+* The files of a release: `nexuswave-server-X.Y.Z.tgz`, `nexuswave-deploy-X.Y.Z.tgz` (the installer), `nexuswave-studio-X.Y.Z.tgz`, the signature of each package (`.tgz.sig.json`) and the `SHA256SUMS` of each repository.
+* The public key the packages are signed with (64 hexadecimal digits), taken from a place you trust, not from the download itself.
+
+**The releases 0.0.2 are not signed.** The installer refuses them, as it refuses every package without a valid signature; there is no option to skip the check.
 
 ## Steps
 
 ```
 tar -xzf nexuswave-deploy-X.Y.Z.tgz
-./deploy/install.sh --plan --lan --server nexuswave-server-X.Y.Z.tgz --studio nexuswave-studio-X.Y.Z.tgz
-sudo ./deploy/install.sh --lan --server nexuswave-server-X.Y.Z.tgz --studio nexuswave-studio-X.Y.Z.tgz
+./deploy/install.sh --lan --public-key HEX --server nexuswave-server-X.Y.Z.tgz --studio nexuswave-studio-X.Y.Z.tgz
+sudo ./deploy/install.sh --apply --lan --public-key HEX --server nexuswave-server-X.Y.Z.tgz --studio nexuswave-studio-X.Y.Z.tgz
 ```
 
-`--plan` checks the machine (versions, free ports, hashes, the service user) and prints every command, setting and unit; it changes nothing. Both repositories write a file called `SHA256SUMS`: keep each package in the folder with its own, or join the lines of both in one file.
+Without `--apply` (or with `--plan`) the installer checks the machine (versions, free ports, hashes, signatures, the service user) and prints every command, setting and unit; it changes nothing. Both repositories write a file called `SHA256SUMS`: keep each package in the folder with its own, or join the lines of both in one file.
 
 | Option | Meaning |
 |---|---|
@@ -26,9 +29,22 @@ sudo ./deploy/install.sh --lan --server nexuswave-server-X.Y.Z.tgz --studio nexu
 | `--cert FILE --key FILE` | a certificate of yours |
 | `--node PATH` | the node program to run with |
 | `--read-token` | also make a read token |
-| `--public-key HEX` | the key update packages must be signed with |
+| `--apply` | do it; without it nothing is changed |
+| `--rollback server` or `--rollback studio` | go back to the version that ran before (with `--apply`) |
+| `--public-key HEX` | the key the packages are signed with; needed on the first installation, then the one kept in `maintenance.env` is used, and another one is refused |
 
 A second run keeps the settings and the certificate; options that write settings are reported as not applied.
+
+## Upgrading and going back
+
+A newer package is installed the same way; `--public-key` is not needed again. Each version is unpacked in its own folder and the `current` link is renamed over the old one, so it is never missing. If the server or the HTTPS front do not answer afterwards, the installer puts the previous version back; on a first installation it removes the link and stops the services (the unpacked files stay).
+
+```
+sudo ./deploy/install.sh --rollback server           # says what it would do
+sudo ./deploy/install.sh --rollback server --apply
+```
+
+It goes to the version recorded by the last upgrade, of the installer or of the update helper, and can be run again to return. Settings, accounts and data are not touched: back them up first with the `backup` command of NEXUSWAVE-TOOLS.
 
 ## What ends up where
 
