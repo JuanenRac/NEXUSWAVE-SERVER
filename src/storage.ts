@@ -42,6 +42,15 @@ export class DataDir {
     return work;
   }
 
+  /** Resolves when nothing is being written any more, also what was added while waiting. */
+  async flush(): Promise<void> {
+    let pending: Promise<unknown>;
+    do {
+      pending = this.queue;
+      await pending;
+    } while (pending !== this.queue);
+  }
+
   /** The key that seals the secrets kept here; made on first use. */
   async key(): Promise<Buffer> {
     const path = this.file("secret.key");

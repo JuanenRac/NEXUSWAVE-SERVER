@@ -76,10 +76,20 @@ const save = async (): Promise<void> => {
     writtenAlarms = alarmText;
   }
 };
+/** Before the process ends: keeps what changed and waits for every write under way, the audit log included. */
+const close = async (code: number): Promise<void> => {
+  try {
+    await save();
+    await Promise.all([folder?.flush(), accounts.audit.flush()]);
+  } catch (error) {
+    console.error(error);
+  }
+  process.exit(code);
+};
 if (folder !== null) {
   setInterval(() => void save().catch((error: unknown) => console.error(error)), config.saveIntervalMs).unref();
   for (const signal of ["SIGINT", "SIGTERM"] as const) {
-    process.once(signal, () => void save().catch((error: unknown) => console.error(error)).finally(() => process.exit(0)));
+    process.once(signal, () => void close(0));
   }
 }
 const state = (): string => JSON.stringify({ type: "state", nodes: registry.list(Date.now()) });
@@ -107,9 +117,7 @@ const updates = { adminToken: config.adminToken, backend: updater, limiter: new 
 const RESTART_EXIT = 75;
 const restart = (): void => {
   console.log("restarting on request");
-  void save()
-    .catch((error: unknown) => console.error(error))
-    .finally(() => process.exit(RESTART_EXIT));
+  void close(RESTART_EXIT);
 };
 let mqttUp = false;
 let broker: ReturnType<typeof connect> | null = null;
