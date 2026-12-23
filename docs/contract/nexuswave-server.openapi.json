@@ -13,7 +13,14 @@
         "summary": "Liveness",
         "responses": {
           "200": {
-            "description": "Success"
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Status"
+                }
+              }
+            }
           }
         }
       }
@@ -23,7 +30,14 @@
         "summary": "Name and version",
         "responses": {
           "200": {
-            "description": "Success"
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Info"
+                }
+              }
+            }
           },
           "401": {
             "description": "A read token is configured and it is missing or wrong (`unauthorized`)",
@@ -36,7 +50,7 @@
             }
           },
           "429": {
-            "description": "Too many wrong read tokens from this address (`too_many_attempts`); `Retry-After` gives the seconds to wait",
+            "description": "Too many wrong read tokens from this address (`too_many_attempts`); `Retry-After` gives the seconds to wait; or over the request limit of the server (`rate_limited`)",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -54,12 +68,21 @@
             }
           }
         },
-        "description": "Open by default; needs the bearer read token when the server has one.",
+        "description": "Open by default; needs the bearer read token, or a session, when the server is set to ask for it.",
         "security": [
           {},
           {
             "readToken": []
+          },
+          {
+            "session": []
           }
+        ],
+        "x-nexuswave-roles": [
+          "admin",
+          "technician",
+          "operator",
+          "observer"
         ]
       }
     },
@@ -68,7 +91,14 @@
         "summary": "Known nodes",
         "responses": {
           "200": {
-            "description": "Success"
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NodeList"
+                }
+              }
+            }
           },
           "401": {
             "description": "A read token is configured and it is missing or wrong (`unauthorized`)",
@@ -81,7 +111,7 @@
             }
           },
           "429": {
-            "description": "Too many wrong read tokens from this address (`too_many_attempts`); `Retry-After` gives the seconds to wait",
+            "description": "Too many wrong read tokens from this address (`too_many_attempts`); `Retry-After` gives the seconds to wait; or over the request limit of the server (`rate_limited`)",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -99,12 +129,21 @@
             }
           }
         },
-        "description": "Open by default; needs the bearer read token when the server has one.",
+        "description": "Open by default; needs the bearer read token, or a session, when the server is set to ask for it.",
         "security": [
           {},
           {
             "readToken": []
+          },
+          {
+            "session": []
           }
+        ],
+        "x-nexuswave-roles": [
+          "admin",
+          "technician",
+          "operator",
+          "observer"
         ]
       }
     },
@@ -133,7 +172,7 @@
             }
           },
           "429": {
-            "description": "Too many wrong read tokens from this address (`too_many_attempts`); `Retry-After` gives the seconds to wait",
+            "description": "Too many wrong read tokens from this address (`too_many_attempts`); `Retry-After` gives the seconds to wait; or over the request limit of the server (`rate_limited`)",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -151,12 +190,21 @@
             }
           }
         },
-        "description": "Open by default; needs the bearer read token when the server has one.",
+        "description": "Open by default; needs the bearer read token, or a session, when the server is set to ask for it.",
         "security": [
           {},
           {
             "readToken": []
+          },
+          {
+            "session": []
           }
+        ],
+        "x-nexuswave-roles": [
+          "admin",
+          "technician",
+          "operator",
+          "observer"
         ]
       }
     },
@@ -180,7 +228,14 @@
         },
         "responses": {
           "202": {
-            "description": "Accepted"
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Accepted"
+                }
+              }
+            }
           },
           "400": {
             "description": "Rejected by the contract (`rejected`), or the body is not valid JSON (`invalid_json`)",
@@ -213,7 +268,7 @@
             }
           },
           "429": {
-            "description": "Too many failed tokens from this address (`too_many_attempts`); `Retry-After` gives the seconds to wait",
+            "description": "Too many failed tokens from this address (`too_many_attempts`); `Retry-After` gives the seconds to wait; or over the request limit of the server (`rate_limited`)",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -256,7 +311,14 @@
         ],
         "responses": {
           "200": {
-            "description": "Success; `enabled` is false while updating is off"
+            "description": "Success; `enabled` is false while updating is off",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateStatus"
+                }
+              }
+            }
           },
           "401": {
             "description": "Wrong or missing administrator token",
@@ -279,11 +341,19 @@
             }
           },
           "429": {
-            "description": "Too many wrong administrator tokens from this address",
+            "description": "Too many wrong administrator tokens from this address; or over the request limit of the server (`rate_limited`); `Retry-After` gives the seconds to wait",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
                 }
               }
             }
@@ -298,7 +368,11 @@
               }
             }
           }
-        }
+        },
+        "x-nexuswave-roles": [
+          "admin",
+          "technician"
+        ]
       }
     },
     "/api/v1/update/check": {
@@ -332,7 +406,14 @@
         },
         "responses": {
           "200": {
-            "description": "A plan, or `upToDate`"
+            "description": "A plan, or `upToDate`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateCheck"
+                }
+              }
+            }
           },
           "400": {
             "description": "Unknown component",
@@ -374,6 +455,16 @@
               }
             }
           },
+          "413": {
+            "description": "The body is too large (`payload_too_large`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
           "422": {
             "description": "The package was refused; `error` says why (for example `bad_signature`, `hash_mismatch`, `bad_package`)",
             "content": {
@@ -385,11 +476,19 @@
             }
           },
           "429": {
-            "description": "Too many wrong administrator tokens from this address",
+            "description": "Too many wrong administrator tokens from this address; or over the request limit of the server (`rate_limited`); `Retry-After` gives the seconds to wait",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
                 }
               }
             }
@@ -414,7 +513,11 @@
               }
             }
           }
-        }
+        },
+        "x-nexuswave-roles": [
+          "admin",
+          "technician"
+        ]
       }
     },
     "/api/v1/update/package": {
@@ -464,7 +567,14 @@
         },
         "responses": {
           "200": {
-            "description": "A plan"
+            "description": "A plan",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdatePlanned"
+                }
+              }
+            }
           },
           "400": {
             "description": "Unknown component",
@@ -527,11 +637,19 @@
             }
           },
           "429": {
-            "description": "Too many wrong administrator tokens from this address",
+            "description": "Too many wrong administrator tokens from this address; or over the request limit of the server (`rate_limited`); `Retry-After` gives the seconds to wait",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
                 }
               }
             }
@@ -546,7 +664,10 @@
               }
             }
           }
-        }
+        },
+        "x-nexuswave-roles": [
+          "admin"
+        ]
       }
     },
     "/api/v1/update/apply": {
@@ -584,7 +705,14 @@
         },
         "responses": {
           "202": {
-            "description": "The job has started"
+            "description": "The job has started",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateStarted"
+                }
+              }
+            }
           },
           "400": {
             "description": "`confirm` does not match (`not_confirmed`)",
@@ -626,12 +754,30 @@
               }
             }
           },
-          "429": {
-            "description": "Less than five minutes since the last installation (`too_soon`), or too many wrong tokens",
+          "413": {
+            "description": "The body is too large (`payload_too_large`)",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Less than five minutes since the last installation (`too_soon`), or too many wrong tokens; or over the request limit of the server (`rate_limited`); `Retry-After` gives the seconds to wait",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
                 }
               }
             }
@@ -646,7 +792,10 @@
               }
             }
           }
-        }
+        },
+        "x-nexuswave-roles": [
+          "admin"
+        ]
       }
     },
     "/api/v1/update/rollback": {
@@ -684,7 +833,14 @@
         },
         "responses": {
           "202": {
-            "description": "The job has started"
+            "description": "The job has started",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateStarted"
+                }
+              }
+            }
           },
           "400": {
             "description": "`confirm` does not match (`not_confirmed`)",
@@ -726,12 +882,30 @@
               }
             }
           },
-          "429": {
-            "description": "Too many wrong administrator tokens from this address",
+          "413": {
+            "description": "The body is too large (`payload_too_large`)",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many wrong administrator tokens from this address; or over the request limit of the server (`rate_limited`); `Retry-After` gives the seconds to wait",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
                 }
               }
             }
@@ -746,7 +920,10 @@
               }
             }
           }
-        }
+        },
+        "x-nexuswave-roles": [
+          "admin"
+        ]
       }
     },
     "/api/v1/login": {
@@ -779,7 +956,14 @@
         },
         "responses": {
           "200": {
-            "description": "Success"
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                }
+              }
+            }
           },
           "400": {
             "description": "Not what is asked (`rejected`, `weak_password`)",
@@ -801,12 +985,30 @@
               }
             }
           },
-          "429": {
-            "description": "Too many wrong attempts from this address (`too_many_attempts`)",
+          "413": {
+            "description": "The body is too large (`payload_too_large`)",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many wrong attempts from this address (`too_many_attempts`); or over the request limit of the server (`rate_limited`); `Retry-After` gives the seconds to wait",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
                 }
               }
             }
@@ -834,10 +1036,35 @@
         ],
         "responses": {
           "200": {
-            "description": "Success"
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Empty"
+                }
+              }
+            }
           },
           "401": {
             "description": "Not signed in (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this address; or over the request limit of the server (`rate_limited`); `Retry-After` gives the seconds to wait",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -856,7 +1083,13 @@
               }
             }
           }
-        }
+        },
+        "x-nexuswave-roles": [
+          "admin",
+          "technician",
+          "operator",
+          "observer"
+        ]
       }
     },
     "/api/v1/me": {
@@ -869,10 +1102,35 @@
         ],
         "responses": {
           "200": {
-            "description": "Success"
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Account"
+                }
+              }
+            }
           },
           "401": {
             "description": "Not signed in (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this address; or over the request limit of the server (`rate_limited`); `Retry-After` gives the seconds to wait",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -891,7 +1149,13 @@
               }
             }
           }
-        }
+        },
+        "x-nexuswave-roles": [
+          "admin",
+          "technician",
+          "operator",
+          "observer"
+        ]
       }
     },
     "/api/v1/me/password": {
@@ -926,7 +1190,14 @@
         },
         "responses": {
           "200": {
-            "description": "Success"
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Empty"
+                }
+              }
+            }
           },
           "400": {
             "description": "Not what is asked (`rejected`, `weak_password`)",
@@ -958,12 +1229,30 @@
               }
             }
           },
-          "429": {
-            "description": "Too many wrong attempts from this address (`too_many_attempts`)",
+          "413": {
+            "description": "The body is too large (`payload_too_large`)",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many wrong attempts from this address (`too_many_attempts`); or over the request limit of the server (`rate_limited`); `Retry-After` gives the seconds to wait",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
                 }
               }
             }
@@ -978,7 +1267,13 @@
               }
             }
           }
-        }
+        },
+        "x-nexuswave-roles": [
+          "admin",
+          "technician",
+          "operator",
+          "observer"
+        ]
       }
     },
     "/api/v1/me/2fa": {
@@ -1009,7 +1304,24 @@
         },
         "responses": {
           "200": {
-            "description": "Success: `secret` and `uri`"
+            "description": "Success: `secret` and `uri`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TotpSecret"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is not valid JSON (`invalid_json`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
           },
           "401": {
             "description": "Not signed in (`unauthorized`)",
@@ -1041,12 +1353,30 @@
               }
             }
           },
-          "429": {
-            "description": "Too many wrong attempts from this address (`too_many_attempts`)",
+          "413": {
+            "description": "The body is too large (`payload_too_large`)",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many wrong attempts from this address (`too_many_attempts`); or over the request limit of the server (`rate_limited`); `Retry-After` gives the seconds to wait",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
                 }
               }
             }
@@ -1061,7 +1391,13 @@
               }
             }
           }
-        }
+        },
+        "x-nexuswave-roles": [
+          "admin",
+          "technician",
+          "operator",
+          "observer"
+        ]
       }
     },
     "/api/v1/me/2fa/confirm": {
@@ -1092,7 +1428,14 @@
         },
         "responses": {
           "200": {
-            "description": "Success: `recovery_codes`, shown only now"
+            "description": "Success: `recovery_codes`, shown only now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecoveryCodes"
+                }
+              }
+            }
           },
           "400": {
             "description": "Wrong code (`wrong_code`)",
@@ -1114,12 +1457,30 @@
               }
             }
           },
-          "429": {
-            "description": "Too many wrong attempts from this address (`too_many_attempts`)",
+          "413": {
+            "description": "The body is too large (`payload_too_large`)",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many wrong attempts from this address (`too_many_attempts`); or over the request limit of the server (`rate_limited`); `Retry-After` gives the seconds to wait",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
                 }
               }
             }
@@ -1134,7 +1495,13 @@
               }
             }
           }
-        }
+        },
+        "x-nexuswave-roles": [
+          "admin",
+          "technician",
+          "operator",
+          "observer"
+        ]
       }
     },
     "/api/v1/me/2fa/recovery": {
@@ -1165,7 +1532,24 @@
         },
         "responses": {
           "200": {
-            "description": "Success: `recovery_codes`, shown only now"
+            "description": "Success: `recovery_codes`, shown only now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecoveryCodes"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is not valid JSON (`invalid_json`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
           },
           "401": {
             "description": "Not signed in (`unauthorized`)",
@@ -1197,12 +1581,30 @@
               }
             }
           },
-          "429": {
-            "description": "Too many wrong attempts from this address (`too_many_attempts`)",
+          "413": {
+            "description": "The body is too large (`payload_too_large`)",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many wrong attempts from this address (`too_many_attempts`); or over the request limit of the server (`rate_limited`); `Retry-After` gives the seconds to wait",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
                 }
               }
             }
@@ -1217,7 +1619,13 @@
               }
             }
           }
-        }
+        },
+        "x-nexuswave-roles": [
+          "admin",
+          "technician",
+          "operator",
+          "observer"
+        ]
       }
     },
     "/api/v1/me/2fa/disable": {
@@ -1248,7 +1656,24 @@
         },
         "responses": {
           "200": {
-            "description": "Success"
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Empty"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is not valid JSON (`invalid_json`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
           },
           "401": {
             "description": "Not signed in (`unauthorized`)",
@@ -1270,12 +1695,30 @@
               }
             }
           },
-          "429": {
-            "description": "Too many wrong attempts from this address (`too_many_attempts`)",
+          "413": {
+            "description": "The body is too large (`payload_too_large`)",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many wrong attempts from this address (`too_many_attempts`); or over the request limit of the server (`rate_limited`); `Retry-After` gives the seconds to wait",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
                 }
               }
             }
@@ -1290,7 +1733,13 @@
               }
             }
           }
-        }
+        },
+        "x-nexuswave-roles": [
+          "admin",
+          "technician",
+          "operator",
+          "observer"
+        ]
       }
     },
     "/api/v1/users": {
@@ -1306,7 +1755,14 @@
         ],
         "responses": {
           "200": {
-            "description": "Success"
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserList"
+                }
+              }
+            }
           },
           "401": {
             "description": "Not signed in (`unauthorized`)",
@@ -1329,11 +1785,19 @@
             }
           },
           "429": {
-            "description": "Too many wrong attempts from this address (`too_many_attempts`)",
+            "description": "Too many wrong attempts from this address (`too_many_attempts`); or over the request limit of the server (`rate_limited`); `Retry-After` gives the seconds to wait",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
                 }
               }
             }
@@ -1348,7 +1812,10 @@
               }
             }
           }
-        }
+        },
+        "x-nexuswave-roles": [
+          "admin"
+        ]
       },
       "post": {
         "summary": "A new account; the role is admin, technician, operator or observer",
@@ -1388,7 +1855,14 @@
         },
         "responses": {
           "201": {
-            "description": "Created"
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Empty"
+                }
+              }
+            }
           },
           "400": {
             "description": "Not what is asked (`rejected`, `weak_password`)",
@@ -1430,12 +1904,30 @@
               }
             }
           },
-          "429": {
-            "description": "Too many wrong attempts from this address (`too_many_attempts`)",
+          "413": {
+            "description": "The body is too large (`payload_too_large`)",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many wrong attempts from this address (`too_many_attempts`); or over the request limit of the server (`rate_limited`); `Retry-After` gives the seconds to wait",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
                 }
               }
             }
@@ -1450,7 +1942,10 @@
               }
             }
           }
-        }
+        },
+        "x-nexuswave-roles": [
+          "admin"
+        ]
       }
     },
     "/api/v1/users/{name}": {
@@ -1487,7 +1982,14 @@
         },
         "responses": {
           "200": {
-            "description": "Success"
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Empty"
+                }
+              }
+            }
           },
           "400": {
             "description": "Not what is asked (`rejected`, `weak_password`)",
@@ -1539,12 +2041,30 @@
               }
             }
           },
-          "429": {
-            "description": "Too many wrong attempts from this address (`too_many_attempts`)",
+          "413": {
+            "description": "The body is too large (`payload_too_large`)",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many wrong attempts from this address (`too_many_attempts`); or over the request limit of the server (`rate_limited`); `Retry-After` gives the seconds to wait",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
                 }
               }
             }
@@ -1570,6 +2090,9 @@
               "pattern": "^[a-z0-9][a-z0-9._-]{0,31}$"
             }
           }
+        ],
+        "x-nexuswave-roles": [
+          "admin"
         ]
       },
       "delete": {
@@ -1584,7 +2107,14 @@
         ],
         "responses": {
           "200": {
-            "description": "Success"
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Empty"
+                }
+              }
+            }
           },
           "401": {
             "description": "Not signed in (`unauthorized`)",
@@ -1627,11 +2157,19 @@
             }
           },
           "429": {
-            "description": "Too many wrong attempts from this address (`too_many_attempts`)",
+            "description": "Too many wrong attempts from this address (`too_many_attempts`); or over the request limit of the server (`rate_limited`); `Retry-After` gives the seconds to wait",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
                 }
               }
             }
@@ -1657,6 +2195,9 @@
               "pattern": "^[a-z0-9][a-z0-9._-]{0,31}$"
             }
           }
+        ],
+        "x-nexuswave-roles": [
+          "admin"
         ]
       }
     },
@@ -1673,7 +2214,14 @@
         ],
         "responses": {
           "200": {
-            "description": "Success"
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditList"
+                }
+              }
+            }
           },
           "401": {
             "description": "Not signed in (`unauthorized`)",
@@ -1696,11 +2244,19 @@
             }
           },
           "429": {
-            "description": "Too many wrong attempts from this address (`too_many_attempts`)",
+            "description": "Too many wrong attempts from this address (`too_many_attempts`); or over the request limit of the server (`rate_limited`); `Retry-After` gives the seconds to wait",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
                 }
               }
             }
@@ -1728,6 +2284,10 @@
               "default": 100
             }
           }
+        ],
+        "x-nexuswave-roles": [
+          "admin",
+          "technician"
         ]
       }
     },
@@ -1762,7 +2322,14 @@
         },
         "responses": {
           "200": {
-            "description": "The backup file"
+            "description": "The backup file",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupFile"
+                }
+              }
+            }
           },
           "400": {
             "description": "Not what is asked (`rejected`, `weak_password`)",
@@ -1794,12 +2361,30 @@
               }
             }
           },
-          "429": {
-            "description": "Too many wrong attempts from this address (`too_many_attempts`)",
+          "413": {
+            "description": "The body is too large (`payload_too_large`)",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many wrong attempts from this address (`too_many_attempts`); or over the request limit of the server (`rate_limited`); `Retry-After` gives the seconds to wait",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
                 }
               }
             }
@@ -1814,7 +2399,10 @@
               }
             }
           }
-        }
+        },
+        "x-nexuswave-roles": [
+          "admin"
+        ]
       }
     },
     "/api/v1/restore": {
@@ -1856,7 +2444,14 @@
         },
         "responses": {
           "200": {
-            "description": "Success"
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestoreResult"
+                }
+              }
+            }
           },
           "400": {
             "description": "Not a backup, another passphrase or changed (`bad_backup`), or not confirmed (`not_confirmed`)",
@@ -1909,11 +2504,19 @@
             }
           },
           "429": {
-            "description": "Too many wrong attempts from this address (`too_many_attempts`)",
+            "description": "Too many wrong attempts from this address (`too_many_attempts`); or over the request limit of the server (`rate_limited`); `Retry-After` gives the seconds to wait",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
                 }
               }
             }
@@ -1928,7 +2531,10 @@
               }
             }
           }
-        }
+        },
+        "x-nexuswave-roles": [
+          "admin"
+        ]
       }
     },
     "/api/v1/system": {
@@ -1944,7 +2550,14 @@
         ],
         "responses": {
           "200": {
-            "description": "Success"
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServerInfo"
+                }
+              }
+            }
           },
           "401": {
             "description": "Not signed in (`unauthorized`)",
@@ -1967,11 +2580,19 @@
             }
           },
           "429": {
-            "description": "Too many wrong attempts from this address (`too_many_attempts`)",
+            "description": "Too many wrong attempts from this address (`too_many_attempts`); or over the request limit of the server (`rate_limited`); `Retry-After` gives the seconds to wait",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
                 }
               }
             }
@@ -1986,7 +2607,11 @@
               }
             }
           }
-        }
+        },
+        "x-nexuswave-roles": [
+          "admin",
+          "technician"
+        ]
       }
     },
     "/api/v1/system/logs": {
@@ -2002,7 +2627,14 @@
         ],
         "responses": {
           "200": {
-            "description": "Success"
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LogList"
+                }
+              }
+            }
           },
           "401": {
             "description": "Not signed in (`unauthorized`)",
@@ -2025,11 +2657,19 @@
             }
           },
           "429": {
-            "description": "Too many wrong attempts from this address (`too_many_attempts`)",
+            "description": "Too many wrong attempts from this address (`too_many_attempts`); or over the request limit of the server (`rate_limited`); `Retry-After` gives the seconds to wait",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
                 }
               }
             }
@@ -2057,6 +2697,10 @@
               "default": 200
             }
           }
+        ],
+        "x-nexuswave-roles": [
+          "admin",
+          "technician"
         ]
       }
     },
@@ -2073,7 +2717,14 @@
         ],
         "responses": {
           "200": {
-            "description": "Success"
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Diagnostics"
+                }
+              }
+            }
           },
           "401": {
             "description": "Not signed in (`unauthorized`)",
@@ -2096,11 +2747,19 @@
             }
           },
           "429": {
-            "description": "Too many wrong attempts from this address (`too_many_attempts`)",
+            "description": "Too many wrong attempts from this address (`too_many_attempts`); or over the request limit of the server (`rate_limited`); `Retry-After` gives the seconds to wait",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
                 }
               }
             }
@@ -2115,7 +2774,11 @@
               }
             }
           }
-        }
+        },
+        "x-nexuswave-roles": [
+          "admin",
+          "technician"
+        ]
       }
     },
     "/api/v1/system/restart": {
@@ -2150,7 +2813,14 @@
         },
         "responses": {
           "202": {
-            "description": "Restarting"
+            "description": "Restarting",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Restarting"
+                }
+              }
+            }
           },
           "400": {
             "description": "Not confirmed (`not_confirmed`)",
@@ -2182,12 +2852,30 @@
               }
             }
           },
-          "429": {
-            "description": "Too many wrong attempts (`too_many_attempts`), or a restart is already on its way (`too_soon`)",
+          "413": {
+            "description": "The body is too large (`payload_too_large`)",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many wrong attempts (`too_many_attempts`), or a restart is already on its way (`too_soon`); or over the request limit of the server (`rate_limited`); `Retry-After` gives the seconds to wait",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
                 }
               }
             }
@@ -2202,7 +2890,10 @@
               }
             }
           }
-        }
+        },
+        "x-nexuswave-roles": [
+          "admin"
+        ]
       }
     },
     "/api/v1/alarms": {
@@ -2230,7 +2921,7 @@
             }
           },
           "429": {
-            "description": "Too many wrong read tokens from this address (`too_many_attempts`); `Retry-After` gives the seconds to wait",
+            "description": "Too many wrong read tokens from this address (`too_many_attempts`); `Retry-After` gives the seconds to wait; or over the request limit of the server (`rate_limited`)",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -2248,12 +2939,21 @@
             }
           }
         },
-        "description": "Open by default; needs the bearer read token when the server has one.",
+        "description": "Open by default; needs the bearer read token, or a session, when the server is set to ask for it.",
         "security": [
           {},
           {
             "readToken": []
+          },
+          {
+            "session": []
           }
+        ],
+        "x-nexuswave-roles": [
+          "admin",
+          "technician",
+          "operator",
+          "observer"
         ]
       }
     },
@@ -2313,16 +3013,6 @@
               }
             }
           },
-          "404": {
-            "description": "No such active alarm (`not_found`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/UpdateError"
-                }
-              }
-            }
-          },
           "401": {
             "description": "Not signed in (`unauthorized`)",
             "content": {
@@ -2343,12 +3033,40 @@
               }
             }
           },
-          "429": {
-            "description": "Too many wrong attempts from this address (`too_many_attempts`)",
+          "404": {
+            "description": "No such active alarm (`not_found`)",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body is too large (`payload_too_large`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many wrong attempts from this address (`too_many_attempts`); or over the request limit of the server (`rate_limited`); `Retry-After` gives the seconds to wait",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
                 }
               }
             }
@@ -2363,7 +3081,12 @@
               }
             }
           }
-        }
+        },
+        "x-nexuswave-roles": [
+          "admin",
+          "technician",
+          "operator"
+        ]
       }
     },
     "/api/v1/nodes/{node_id}/commands": {
@@ -2445,16 +3168,6 @@
               }
             }
           },
-          "409": {
-            "description": "The order switches RF on and was not confirmed (`not_confirmed`), or too many orders are waiting (`busy`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/UpdateError"
-                }
-              }
-            }
-          },
           "401": {
             "description": "Not signed in (`unauthorized`)",
             "content": {
@@ -2475,12 +3188,40 @@
               }
             }
           },
-          "429": {
-            "description": "Too many wrong attempts from this address (`too_many_attempts`)",
+          "409": {
+            "description": "The order switches RF on and was not confirmed (`not_confirmed`), or too many orders are waiting (`busy`)",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body is too large (`payload_too_large`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many wrong attempts from this address (`too_many_attempts`); or over the request limit of the server (`rate_limited`); `Retry-After` gives the seconds to wait",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
                 }
               }
             }
@@ -2495,7 +3236,12 @@
               }
             }
           }
-        }
+        },
+        "x-nexuswave-roles": [
+          "admin",
+          "technician",
+          "operator"
+        ]
       }
     },
     "/api/v1/commands": {
@@ -2541,11 +3287,19 @@
             }
           },
           "429": {
-            "description": "Too many wrong attempts from this address (`too_many_attempts`)",
+            "description": "Too many wrong attempts from this address (`too_many_attempts`); or over the request limit of the server (`rate_limited`); `Retry-After` gives the seconds to wait",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
                 }
               }
             }
@@ -2560,7 +3314,12 @@
               }
             }
           }
-        }
+        },
+        "x-nexuswave-roles": [
+          "admin",
+          "technician",
+          "operator"
+        ]
       }
     }
   },
@@ -2581,7 +3340,8 @@
               "rejected",
               "invalid_json",
               "payload_too_large",
-              "too_many_attempts"
+              "too_many_attempts",
+              "rate_limited"
             ],
             "description": "Typed code of the error."
           }
@@ -2913,6 +3673,845 @@
             }
           }
         }
+      },
+      "Empty": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {}
+      },
+      "Status": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "ok"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "Info": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "version"
+        ]
+      },
+      "NodeState": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "node_id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+          },
+          "last_seen_ms": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "last_message": {
+            "type": "string"
+          },
+          "online": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "node_id",
+          "last_seen_ms",
+          "last_message",
+          "online"
+        ]
+      },
+      "NodeList": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "nodes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NodeState"
+            }
+          }
+        },
+        "required": [
+          "nodes"
+        ]
+      },
+      "Accepted": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "accepted": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "accepted"
+        ]
+      },
+      "Session": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "token": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "admin",
+              "technician",
+              "operator",
+              "observer"
+            ]
+          },
+          "totp": {
+            "type": "boolean"
+          },
+          "recovery_codes_left": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "token",
+          "name",
+          "role",
+          "totp"
+        ]
+      },
+      "Account": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "admin",
+              "technician",
+              "operator",
+              "observer"
+            ]
+          },
+          "totp": {
+            "type": "boolean"
+          },
+          "recovery_codes_left": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "name",
+          "role",
+          "totp",
+          "recovery_codes_left"
+        ]
+      },
+      "TotpSecret": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "secret": {
+            "type": "string"
+          },
+          "uri": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "secret",
+          "uri"
+        ]
+      },
+      "RecoveryCodes": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "recovery_codes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "recovery_codes"
+        ]
+      },
+      "UserList": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "users": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "role": {
+                  "type": "string",
+                  "enum": [
+                    "admin",
+                    "technician",
+                    "operator",
+                    "observer"
+                  ]
+                },
+                "totp": {
+                  "type": "boolean"
+                },
+                "created": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name",
+                "role",
+                "totp",
+                "created"
+              ]
+            }
+          }
+        },
+        "required": [
+          "users"
+        ]
+      },
+      "AuditEntry": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "type": "string"
+          },
+          "actor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "address": {
+            "type": "string"
+          },
+          "action": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "target": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "actor",
+          "address",
+          "action",
+          "status"
+        ]
+      },
+      "AuditList": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "persistent": {
+            "type": "boolean"
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AuditEntry"
+            }
+          }
+        },
+        "required": [
+          "persistent",
+          "entries"
+        ]
+      },
+      "BackupFile": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "schema": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "created": {
+            "type": "string"
+          },
+          "salt": {
+            "type": "string"
+          },
+          "iv": {
+            "type": "string"
+          },
+          "tag": {
+            "type": "string"
+          },
+          "data": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "schema",
+          "version",
+          "created",
+          "salt",
+          "iv",
+          "tag",
+          "data"
+        ]
+      },
+      "RestoreResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "users": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "nodes": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "users",
+          "nodes"
+        ]
+      },
+      "SystemFacts": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "node": {
+            "type": "string"
+          },
+          "platform": {
+            "type": "string"
+          },
+          "arch": {
+            "type": "string"
+          },
+          "uptime_s": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "host_uptime_s": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "cpus": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "load": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "number"
+            }
+          },
+          "memory": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "total": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "free": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "server": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "total",
+              "free",
+              "server"
+            ]
+          },
+          "disk": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "total": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "free": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "total",
+              "free"
+            ]
+          },
+          "temperature_c": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "version",
+          "node",
+          "platform",
+          "arch",
+          "uptime_s",
+          "host_uptime_s",
+          "cpus",
+          "load",
+          "memory",
+          "disk",
+          "temperature_c"
+        ]
+      },
+      "Health": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "storage": {
+            "type": "string",
+            "enum": [
+              "on",
+              "off"
+            ]
+          },
+          "mqtt": {
+            "type": "string",
+            "enum": [
+              "connected",
+              "disconnected",
+              "off"
+            ]
+          },
+          "updates": {
+            "type": "string",
+            "enum": [
+              "off",
+              "helper",
+              "simulate"
+            ]
+          },
+          "restart": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "storage",
+          "mqtt",
+          "updates",
+          "restart"
+        ]
+      },
+      "ServerInfo": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "system": {
+            "$ref": "#/components/schemas/SystemFacts"
+          },
+          "health": {
+            "$ref": "#/components/schemas/Health"
+          }
+        },
+        "required": [
+          "system",
+          "health"
+        ]
+      },
+      "LogLine": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "type": "string"
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "info",
+              "warn",
+              "error"
+            ]
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "level",
+          "text"
+        ]
+      },
+      "LogList": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LogLine"
+            }
+          }
+        },
+        "required": [
+          "lines"
+        ]
+      },
+      "Diagnostics": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "generated_at": {
+            "type": "string"
+          },
+          "system": {
+            "$ref": "#/components/schemas/SystemFacts"
+          },
+          "health": {
+            "$ref": "#/components/schemas/Health"
+          },
+          "settings": {
+            "type": "object",
+            "additionalProperties": {
+              "type": [
+                "string",
+                "number",
+                "boolean",
+                "null"
+              ]
+            }
+          },
+          "nodes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NodeState"
+            }
+          },
+          "audit": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "at": {
+                  "type": "string"
+                },
+                "action": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "at",
+                "action",
+                "status"
+              ]
+            }
+          },
+          "logs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LogLine"
+            }
+          }
+        },
+        "required": [
+          "generated_at",
+          "system",
+          "health",
+          "settings",
+          "nodes",
+          "audit",
+          "logs"
+        ]
+      },
+      "Restarting": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "restarting": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "restarting"
+        ]
+      },
+      "UpdatePlan": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "component": {
+            "type": "string",
+            "enum": [
+              "server",
+              "studio"
+            ]
+          },
+          "version": {
+            "type": "string"
+          },
+          "current": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "github",
+              "package"
+            ]
+          },
+          "sha256": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "component",
+          "version",
+          "current",
+          "source",
+          "sha256"
+        ]
+      },
+      "UpdateJob": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "update",
+              "rollback"
+            ]
+          },
+          "component": {
+            "type": "string",
+            "enum": [
+              "server",
+              "studio"
+            ]
+          },
+          "version": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "running",
+              "done",
+              "failed"
+            ]
+          },
+          "step": {
+            "type": "string"
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rolledBack": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "kind",
+          "component",
+          "version",
+          "from",
+          "state",
+          "step",
+          "error",
+          "rolledBack"
+        ]
+      },
+      "UpdateStatus": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "simulated": {
+            "type": "boolean"
+          },
+          "sources": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "github": {
+                "type": "boolean"
+              },
+              "package": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "github",
+              "package"
+            ]
+          },
+          "keyConfigured": {
+            "type": "boolean"
+          },
+          "components": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "installed": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "previous": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "installed",
+                "previous"
+              ]
+            }
+          },
+          "plan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UpdatePlan"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "job": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UpdateJob"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          }
+        },
+        "required": [
+          "enabled"
+        ]
+      },
+      "UpdateCheck": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "plan": {
+            "$ref": "#/components/schemas/UpdatePlan"
+          },
+          "upToDate": {
+            "type": "boolean"
+          },
+          "current": {
+            "type": "string"
+          },
+          "latest": {
+            "type": "string"
+          }
+        }
+      },
+      "UpdatePlanned": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "plan": {
+            "$ref": "#/components/schemas/UpdatePlan"
+          }
+        },
+        "required": [
+          "plan"
+        ]
+      },
+      "UpdateStarted": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "job": {
+            "$ref": "#/components/schemas/UpdateJob"
+          }
+        },
+        "required": [
+          "job"
+        ]
       }
     },
     "securitySchemes": {
@@ -2933,6 +4532,37 @@
         "scheme": "bearer",
         "description": "The token answered by the login route."
       }
+    }
+  },
+  "x-nexuswave-rate-limits": {
+    "requests": {
+      "description": "Requests of one address in a window, /healthz excepted. Off (0) unless it is set.",
+      "status": 429,
+      "error": "rate_limited",
+      "window_ms": 60000,
+      "default": 0,
+      "setting": "NEXUSWAVE_RATE_LIMIT_PER_MINUTE"
+    },
+    "failed_authentication": {
+      "description": "Wrong tokens, passwords or codes of one address; at the limit even a right one is refused until the window ends.",
+      "status": 429,
+      "error": "too_many_attempts",
+      "window_ms": 60000,
+      "default": 10,
+      "setting": "NEXUSWAVE_AUTH_MAX_FAILURES"
+    },
+    "password_checks_at_once": {
+      "description": "Operations that derive a key or a password hash running at once.",
+      "status": 429,
+      "error": "too_many_attempts",
+      "default": 4
+    },
+    "update_apply": {
+      "description": "An update is installed at most once in the window.",
+      "status": 429,
+      "error": "too_soon",
+      "window_ms": 300000,
+      "default": 1
     }
   }
 }

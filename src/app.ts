@@ -9,7 +9,7 @@ import { registerAccountRoutes } from "./accounts/routes";
 import { Sessions } from "./accounts/sessions";
 import { MESSAGE_MAX_BYTES, parseEnvelope } from "./contracts";
 import { noChain, type ChainSource } from "./chain";
-import { FailureLimiter } from "./limiter";
+import { FailureLimiter, RequestLimiter } from "./limiter";
 import { AlarmStore, parseAlarm } from "./monitoring/alarms";
 import { CommandCenter } from "./monitoring/commands";
 import { registerMonitoringRoutes } from "./monitoring/routes";
@@ -41,6 +41,7 @@ export function createApp(
   system: SystemOptions = noSystem(),
   // Without a broker there is nowhere to send an order: the route answers no_broker.
   monitoring: { alarms: AlarmStore; commands: CommandCenter } = { alarms: new AlarmStore(), commands: new CommandCenter(() => false) },
+  requests: RequestLimiter = new RequestLimiter(),
 ): Express {
   const app = express();
   app.disable("x-powered-by");
@@ -57,6 +58,12 @@ export function createApp(
   };
   app.get("/healthz", (_request, response) => {
     response.json({ status: "ok" });
+  });
+  // The request limit comes after the liveness probe, which it never counts, and before everything else.
+  app.use((request, response, next) => {
+    const waitMs = requests.take(clientAddress(request));
+    if (waitMs === 0) return next();
+    response.set("retry-after", String(Math.ceil(waitMs / 1000))).status(429).json({ error: "rate_limited" });
   });
   app.get("/api/v1/info", readable, (_request, response) => {
     response.json({ name: packageInfo.name, version: packageInfo.version });
