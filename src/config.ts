@@ -20,6 +20,8 @@ export interface Config {
   chainMaxSkewMs: number;
   authMaxFailures: number;
   authWindowMs: number;
+  /** Requests of one address in a minute; 0: no limit. */
+  rateLimitPerMinute: number;
   eventsMaxClients: number;
   /** Where nodes, accounts and the audit log are kept; null: nothing is kept and there are no accounts. */
   dataDir: string | null;
@@ -99,6 +101,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     commandAckMs: bounded(env, "NEXUSWAVE_COMMAND_ACK_MS", 5000, 500, 60_000),
     authMaxFailures: bounded(env, "NEXUSWAVE_AUTH_MAX_FAILURES", 10, 0, 1000),
     authWindowMs: bounded(env, "NEXUSWAVE_AUTH_WINDOW_MS", 60_000, 1000, 3_600_000),
+    rateLimitPerMinute: bounded(env, "NEXUSWAVE_RATE_LIMIT_PER_MINUTE", 0, 0, 100_000),
     eventsMaxClients: bounded(env, "NEXUSWAVE_EVENTS_MAX_CLIENTS", 64, 1, 1024),
     dataDir,
     requireLogin,
@@ -130,5 +133,6 @@ export function publicSettings(config: Config): Record<string, string | number |
     command_ack_ms: config.commandAckMs,
     auth_max_failures: config.authMaxFailures,
     auth_window_ms: config.authWindowMs,
+    rate_limit_per_minute: config.rateLimitPerMinute,
   };
 }

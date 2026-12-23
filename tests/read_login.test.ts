@@ -97,7 +97,7 @@ test("the contract declares the optional login and its answers on the read route
   };
   for (const route of READS) {
     assert.deepEqual(Object.keys(contract.paths[route].get!.responses).sort(), ["200", "401", "429"], route);
-    assert.deepEqual(contract.paths[route].get!.security, [{}, { readToken: [] }], route);
+    assert.deepEqual(contract.paths[route].get!.security, [{}, { readToken: [] }, { session: [] }], route);
   }
   assert.deepEqual(Object.keys(contract.paths["/healthz"].get!.responses), ["200"]);
   assert.equal(contract.paths["/healthz"].get!.security, undefined);

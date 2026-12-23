@@ -13,16 +13,34 @@ const contract = JSON.parse(
 export function problems(value: unknown, schema: Schema, where: string): string[] {
   const ref = schema.$ref as string | undefined;
   if (ref !== undefined) return problems(value, contract.components.schemas[ref.split("/").pop() as string], where);
+  if (schema.anyOf !== undefined) {
+    const options = schema.anyOf as Schema[];
+    return options.some((option) => problems(value, option, where).length === 0) ? [] : [`${where}: none of the shapes`];
+  }
   const found: string[] = [];
-  const type = schema.type as string;
-  if (type === "object") {
+  let type = schema.type as string | string[] | undefined;
+  if (Array.isArray(type)) {
+    const names = type;
+    if (value === null && names.includes("null")) return [];
+    const rest = names.filter((name) => name !== "null");
+    if (rest.length > 1) return problems(value, { anyOf: rest.map((name) => ({ type: name })) }, where);
+    type = rest[0];
+  }
+  if (schema.const !== undefined && value !== schema.const) found.push(`${where}: not the constant`);
+  if (schema.enum !== undefined && !(schema.enum as unknown[]).includes(value)) found.push(`${where}: not one of the values`);
+  if (type === undefined) return found;
+  if (type === "null") {
+    if (value !== null) found.push(`${where}: not null`);
+  } else if (type === "object") {
     if (typeof value !== "object" || value === null || Array.isArray(value)) return [`${where}: not an object`];
     const record = value as Record<string, unknown>;
     const properties = (schema.properties ?? {}) as Record<string, Schema>;
     for (const key of (schema.required ?? []) as string[]) if (!(key in record)) found.push(`${where}.${key}: missing`);
     for (const key of Object.keys(record)) {
-      if (!(key in properties)) found.push(`${where}.${key}: not in the contract`);
-      else found.push(...problems(record[key], properties[key], `${where}.${key}`));
+      const extra = schema.additionalProperties;
+      if (key in properties) found.push(...problems(record[key], properties[key], `${where}.${key}`));
+      else if (extra === false) found.push(`${where}.${key}: not in the contract`);
+      else if (typeof extra === "object") found.push(...problems(record[key], extra as Schema, `${where}.${key}`));
     }
   } else if (type === "array") {
     if (!Array.isArray(value)) return [`${where}: not an array`];

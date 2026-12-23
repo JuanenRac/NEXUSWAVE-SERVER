@@ -37,4 +37,8 @@
 | GET | `/api/v1/commands` | administrator, technician or operator |
 | WebSocket | `/api/v1/events` | same host, and the header `Authorization: Bearer NEXUSWAVE_READ_TOKEN` when it is set; sends the node list; at most `NEXUSWAVE_EVENTS_MAX_CLIENTS` clients, which only listen |
 
+Every route but `/healthz` answers `429` with `rate_limited` and `Retry-After` to an address that goes over `NEXUSWAVE_RATE_LIMIT_PER_MINUTE` requests in a minute. The limit is off (0) by default. Set it high enough for the screens that read every few seconds; behind a proxy set `NEXUSWAVE_TRUSTED_PROXY`, or everybody shares one count. The event socket is bounded by its number of clients instead.
+
+The contract of NEXUSWAVE-API says what each route answers and which roles may call it; `tests/conformance.test.ts` starts the server, calls every route and compares.
+
 "Administrator" means a signed in account with that role, or the bearer `NEXUSWAVE_ADMIN_TOKEN`. When reading needs a login, a session token serves as well as the read token. See [ACCOUNTS.md](ACCOUNTS.md).

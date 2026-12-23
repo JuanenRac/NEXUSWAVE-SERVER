@@ -16,7 +16,7 @@ import { ChainFeed, connectChainFeed, noChain, simulatedChainFrom } from "./chai
 import { loadConfig, publicSettings } from "./config";
 import { readEnvelope } from "./contracts";
 import { attachEvents } from "./events";
-import { FailureLimiter } from "./limiter";
+import { FailureLimiter, RequestLimiter } from "./limiter";
 import { AlarmStore, parseAlarm } from "./monitoring/alarms";
 import { CommandCenter } from "./monitoring/commands";
 import { NodeRegistry, parseNodes } from "./registry";
@@ -112,6 +112,7 @@ const server = createServer(createApp(registry, config.ingestToken, () => broadc
   void save().catch((error: unknown) => console.error(error)),
   system,
   { alarms, commands },
+  new RequestLimiter(config.rateLimitPerMinute),
 ));
 broadcast = attachEvents(server, state, config.eventsMaxClients, reads);
 trustProxy(server, config.trustedProxy);
