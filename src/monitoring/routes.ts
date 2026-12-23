@@ -13,6 +13,7 @@ export interface MonitoringOptions {
   accounts: Accounts;
   adminToken: string | null;
   readable: RequestHandler;
+  limiter?: FailureLimiter;
   now?: () => number;
 }
 
@@ -23,7 +24,7 @@ const onlyKeys = (value: Record<string, unknown>, keys: string[]): boolean => Ob
 export function registerMonitoringRoutes(app: Express, options: MonitoringOptions): void {
   const { alarms, commands, accounts, adminToken, readable } = options;
   const now = options.now ?? Date.now;
-  const operators = allow(accounts, adminToken, new FailureLimiter(), "admin", "technician", "operator");
+  const operators = allow(accounts, adminToken, options.limiter ?? new FailureLimiter(), "admin", "technician", "operator");
   const small = express.json({ limit: 4096 });
   const body = (request: Request): Record<string, unknown> => (isObject(request.body) ? request.body : {});
   const refuse = (response: Response, status: number, error: string): void => void response.status(status).json({ error });

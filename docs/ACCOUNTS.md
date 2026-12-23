@@ -34,7 +34,7 @@ The server has no operating actions yet, so operator and observer may do the sam
 
 ## Sessions
 
-`POST /api/v1/login` answers a token that goes in `Authorization: Bearer`. It ends after `NEXUSWAVE_SESSION_IDLE_MINUTES` unused, after `NEXUSWAVE_SESSION_MAX_MINUTES` in any case, at a restart of the server and when the role, password or second factor of the account changes. Studio keeps it in memory only. Without HTTPS, passwords and tokens travel in clear: use a TLS proxy before reaching the server over a network. Behind a proxy, the failed attempts and the audit log see the address of the proxy, unless it is the one of `NEXUSWAVE_TRUSTED_PROXY` ([ENVIRONMENT.md](ENVIRONMENT.md)), as in an installation.
+`POST /api/v1/login` answers a token that goes in `Authorization: Bearer`. An account holds up to `NEXUSWAVE_SESSIONS_PER_ACCOUNT` of them. A token ends after `NEXUSWAVE_SESSION_IDLE_MINUTES` unused, after `NEXUSWAVE_SESSION_MAX_MINUTES` in any case, at a restart of the server and when the role, password or second factor of the account changes. Studio keeps it in memory only. Without HTTPS, passwords and tokens travel in clear: use a TLS proxy before reaching the server over a network. Behind a proxy, the failed attempts and the audit log see the address of the proxy, unless it is the one of `NEXUSWAVE_TRUSTED_PROXY` ([ENVIRONMENT.md](ENVIRONMENT.md)), as in an installation.
 
 ## Second factor
 
