@@ -3322,6 +3322,152 @@
         ]
       }
     },
+    "/api/v1/nodes/{node_id}/rds": {
+      "post": {
+        "summary": "Send the RDS settings of a station to an RDS node over MQTT; the node checks them and answers like to any order",
+        "description": "The settings are the text form of the RDS editor: `key=value` lines that begin with `nexuswave-rds=1`, at most 8192 bytes of UTF-8, without control characters other than line ends. The server checks only that; the node applies every rule and refuses with `nack` and the codes of the broken rules in `reason`. It travels as the order `rds.apply` with `arguments.settings`, and is followed with `GET /api/v1/commands`. `POST /api/v1/nodes/{node_id}/commands` does not take this order. It selects data only and never switches RF on.",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "adminToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "node_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "settings"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "settings": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 8192
+                  },
+                  "timeout_ms": {
+                    "type": "integer",
+                    "minimum": 1000,
+                    "maximum": 600000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Sent; follow it with `GET /api/v1/commands`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandState"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not what is asked, or a text that is not in the form of the settings (`rejected`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The account has not the role (`forbidden`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Too many orders are waiting (`busy`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body is too large (`payload_too_large`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many wrong attempts from this address (`too_many_attempts`); or over the request limit of the server (`rate_limited`); `Retry-After` gives the seconds to wait",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No MQTT broker is connected (`no_broker`), or neither an administrator token nor account exists (`admin_disabled`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          }
+        },
+        "x-nexuswave-roles": [
+          "admin",
+          "technician",
+          "operator"
+        ]
+      }
+    },
     "/api/v1/redundancy": {
       "get": {
         "summary": "State of each main and backup chain: selected leg, mode, locks and health of the legs",
@@ -4687,7 +4833,8 @@
               "identify",
               "restart",
               "transmitter.start",
-              "transmitter.stop"
+              "transmitter.stop",
+              "rds.apply"
             ]
           },
           "status": {
