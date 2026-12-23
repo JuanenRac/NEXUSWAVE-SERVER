@@ -47,16 +47,46 @@ jobs:
           tar -czf "out/nexuswave-server-$version.tgz" dist package.json package-lock.json LICENSE
           tar -czf "out/nexuswave-studio-$version.tgz" -C studio dist
           (cd out && sha256sum ./*.tgz | sed 's| \./| |' > SHA256SUMS)
+          # Signed with a key that lives only as long as this run.
+          node tools/sign_package.mjs --new-key "$RUNNER_TEMP/key.pem" > /dev/null
+          public="$(node tools/sign_package.mjs --key "$RUNNER_TEMP/key.pem" --public | cut -d = -f 2)"
+          for package in out/*.tgz; do node tools/sign_package.mjs --key "$RUNNER_TEMP/key.pem" "$package"; done
+          # Two newer server packages: one that answers like the current one and one that stops at once.
+          next="${version%.*}.$((${version##*.} + 1))"
+          broken="${version%.*}.$((${version##*.} + 2))"
+          mkdir -p next broken unsigned repack
+          tar -czf "next/nexuswave-server-$next.tgz" dist package.json package-lock.json LICENSE
+          cp -r dist package.json package-lock.json LICENSE repack/
+          echo 'process.exit(1);' > repack/dist/server.mjs
+          tar -czf "broken/nexuswave-server-$broken.tgz" -C repack dist package.json package-lock.json LICENSE
+          for package in next/*.tgz broken/*.tgz; do node tools/sign_package.mjs --key "$RUNNER_TEMP/key.pem" "$package"; done
+          cp "out/nexuswave-server-$version.tgz" unsigned/
+          rm "$RUNNER_TEMP/key.pem"
+          echo "PUBLIC_KEY=$public" >> "$GITHUB_ENV"
+          echo "NEXT=$next" >> "$GITHUB_ENV"
+          echo "BROKEN=$broken" >> "$GITHUB_ENV"
           echo "VERSION=$version" >> "$GITHUB_ENV"
           echo "NODE_PATH_22=$(command -v node)" >> "$GITHUB_ENV"
 
       - name: Plan, then install
         run: |
           set -euo pipefail
-          args=(--node "$NODE_PATH_22" --server "out/nexuswave-server-$VERSION.tgz" --studio "out/nexuswave-studio-$VERSION.tgz")
+          args=(--node "$NODE_PATH_22" --public-key "$PUBLIC_KEY" --server "out/nexuswave-server-$VERSION.tgz" --studio "out/nexuswave-studio-$VERSION.tgz")
           ./deploy/install.sh --plan "${args[@]}"
+          sudo ./deploy/install.sh "${args[@]}"
           test ! -e /opt/nexuswave
-          sudo ./deploy/install.sh "${args[@]}" | tee install.log
+          if sudo ./deploy/install.sh --apply --node "$NODE_PATH_22" --public-key "$PUBLIC_KEY" --server "unsigned/nexuswave-server-$VERSION.tgz"; then
+            echo "::error::an unsigned package was installed"; exit 1
+          fi
+          test ! -e /opt/nexuswave
+          # A first installation that does not answer leaves no active version.
+          if sudo ./deploy/install.sh --apply --node "$NODE_PATH_22" --public-key "$PUBLIC_KEY" --server "broken/nexuswave-server-$BROKEN.tgz"; then
+            echo "::error::a broken first installation was accepted"; exit 1
+          fi
+          test ! -L /opt/nexuswave/server/current
+          test -d "/opt/nexuswave/server/releases/$BROKEN"
+          if systemctl is-active --quiet nexuswave-server; then echo "::error::the server still runs"; exit 1; fi
+          sudo ./deploy/install.sh --apply "${args[@]}" | tee install.log
           if grep -E '[0-9a-f]{48}' install.log; then echo "::error::a token was printed"; exit 1; fi
 
       - name: Check what answers
@@ -82,8 +112,27 @@ jobs:
         run: |
           set -euo pipefail
           before="$(sudo sha256sum /opt/nexuswave/etc/server.env /opt/nexuswave/etc/tls/server.crt)"
-          sudo ./deploy/install.sh --server "out/nexuswave-server-$VERSION.tgz" --studio "out/nexuswave-studio-$VERSION.tgz"
+          sudo ./deploy/install.sh --apply --server "out/nexuswave-server-$VERSION.tgz" --studio "out/nexuswave-studio-$VERSION.tgz"
           test "$(sudo sha256sum /opt/nexuswave/etc/server.env /opt/nexuswave/etc/tls/server.crt)" = "$before"
+
+      - name: Upgrade, go back, and an upgrade that does not answer is undone
+        run: |
+          set -euo pipefail
+          running() { basename "$(readlink /opt/nexuswave/server/current)"; }
+          healthy() { curl -fsS --retry 30 --retry-delay 1 --retry-all-errors http://127.0.0.1:18190/healthz; }
+          sudo ./deploy/install.sh --apply --server "next/nexuswave-server-$NEXT.tgz"
+          test "$(running)" = "$NEXT"
+          sudo ./deploy/install.sh --rollback server
+          test "$(running)" = "$NEXT"
+          sudo ./deploy/install.sh --rollback server --apply
+          test "$(running)" = "$VERSION"
+          healthy
+          if sudo ./deploy/install.sh --apply --server "broken/nexuswave-server-$BROKEN.tgz"; then
+            echo "::error::a broken upgrade was accepted"; exit 1
+          fi
+          test "$(running)" = "$VERSION"
+          healthy
+          sudo systemctl is-active nexuswave-server nexuswave-web nexuswave-maintenance
 
       - name: What the services said
         if: failure()

@@ -25,6 +25,18 @@ test("a plan lists the checks, the steps and the settings, on ports of its own",
     assert.ok(plan.stdout.includes(line), line);
   }
   assert.ok(!existsSync("/opt/nexuswave"), "a plan changes nothing");
+  assert.ok(plan.stdout.includes("an unsigned package is refused"), "an unsigned package is named");
+  // Without --apply nothing is done either.
+  const bare = install("--server", server);
+  assert.equal(bare.status, 0, bare.stderr);
+  assert.ok(bare.stdout.includes("plan only: nothing was changed"), "without --apply it is a plan");
+  assert.ok(!existsSync("/opt/nexuswave"));
+  const refused = install("--apply", "--server", server);
+  assert.equal(refused.status, 1);
+  assert.match(refused.stderr, /nothing was changed/);
+  assert.match(install("--apply", "--plan", "--server", server).stderr, /do not go together/);
+  assert.match(install("--rollback", "all").stderr, /server or studio/);
+  assert.match(install("--rollback", "server", "--server", server).stderr, /takes no package/);
   assert.ok(install("--plan", "--server", server, "--node", "/opt/node22/bin/node").stdout.includes("ExecStart=/opt/node22/bin/node dist/server.mjs"));
   assert.match(install("--plan", "--server", server, "--node", "/home/someone/node").stderr, /outside/);
   assert.match(install("--plan", "--server", server, "--api-port", "18543").stderr, /must differ/);
