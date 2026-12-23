@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Security
+
+- MQTT: user, password (`NEXUSWAVE_MQTT_PASSWORD` or the file `NEXUSWAVE_MQTT_PASSWORD_FILE`) and authority of the broker (`NEXUSWAVE_MQTT_CA_FILE`), with the certificate of an `mqtts://` or `wss://` broker always checked. A wrong setting stops the start without repeating any secret. The installer writes these settings, empty, on a first installation. Tested against a stand-in broker only.
+- **Changes behaviour:** an unencrypted `mqtt://` or `ws://` link to another computer now stops the start unless `NEXUSWAVE_MQTT_ALLOW_PLAINTEXT=1`.
+
 ## [0.0.3] - Accounts, alarms, orders, chains and hardening
 
 - Installer (`deploy/install.sh`): it changes something only with `--apply`; every package needs its signature (`.tgz.sig.json`) checked with the key of the machine, so unsigned packages, the releases 0.0.2 among them, are refused; the `current` link is renamed over the old one; a change that does not answer puts the previous version back; `--rollback server|studio` returns to the version that ran before. Tried on a throwaway x86_64 machine of GitHub Actions, not on a compute module.

@@ -18,7 +18,11 @@ See `.env.example`. A wrong value stops the server at start.
 | `NEXUSWAVE_RATE_LIMIT_PER_MINUTE` | 0: no limit | [ROUTES.md](ROUTES.md) |
 | `NEXUSWAVE_EVENTS_MAX_CLIENTS` | 64 | [ROUTES.md](ROUTES.md) |
 | `NEXUSWAVE_TRUSTED_PROXY` | empty | below |
-| `NEXUSWAVE_MQTT_URL` | empty: no MQTT | [INTEGRATION.md](INTEGRATION.md) |
+| `NEXUSWAVE_MQTT_URL` | empty: no MQTT | below, [INTEGRATION.md](INTEGRATION.md) |
+| `NEXUSWAVE_MQTT_USERNAME` | empty | below |
+| `NEXUSWAVE_MQTT_PASSWORD`, `NEXUSWAVE_MQTT_PASSWORD_FILE` | empty | below |
+| `NEXUSWAVE_MQTT_CA_FILE` | empty: the authorities of Node.js | below |
+| `NEXUSWAVE_MQTT_ALLOW_PLAINTEXT` | off | below |
 | `NEXUSWAVE_SIMULATE_CHAIN` | off | [INTEGRATION.md](INTEGRATION.md) |
 | `NEXUSWAVE_CHAIN_STALE_MS`, `NEXUSWAVE_CHAIN_MAX_SKEW_MS` | 10000, 5000 | [INTEGRATION.md](INTEGRATION.md) |
 | `NEXUSWAVE_REDUNDANCY_CONFIG` | empty: the default switch settings | [REDUNDANCY.md](REDUNDANCY.md) |
@@ -36,6 +40,14 @@ The server listens on loopback unless told otherwise, and then needs `NEXUSWAVE_
 ## Read login
 
 It is off by default. With `NEXUSWAVE_READ_TOKEN` set (24 characters or more, different from the ingest token), `/api/v1/info`, `/api/v1/nodes`, `/api/v1/chain` and the WebSocket need `Authorization: Bearer <token>`; `/healthz` stays open. A wrong token counts towards the same limit as below, in a count of its own; a request without the header is refused and not counted. NEXUSWAVE-STUDIO asks the person for the token and sends it on its reads, and the clients of NEXUSWAVE-SDK take it as an argument (their TypeScript event socket needs Node.js for it, because a browser cannot add a header to a WebSocket). The token travels in clear over HTTP.
+
+## MQTT broker
+
+`NEXUSWAVE_MQTT_URL` starts with `mqtt`, `mqtts`, `ws` or `wss`. With `mqtts` or `wss` the link is encrypted and the certificate of the broker is always checked; an option in the address cannot switch the check off. `NEXUSWAVE_MQTT_CA_FILE` names the PEM certificate of your own authority, which is then the only one trusted.
+
+A link that is not encrypted may only reach a broker on the same computer (`localhost`, `127.0.0.1`, `::1`). To another computer the server does not start unless `NEXUSWAVE_MQTT_ALLOW_PLAINTEXT=1`.
+
+The user is `NEXUSWAVE_MQTT_USERNAME`. Its password is `NEXUSWAVE_MQTT_PASSWORD` or, to keep it out of the environment, the single line of the file named by `NEXUSWAVE_MQTT_PASSWORD_FILE`; setting both, or a password without a user, stops the start. The password is not printed, logged or put in the diagnostics file. Client certificates are not supported.
 
 ## Data and accounts
 
