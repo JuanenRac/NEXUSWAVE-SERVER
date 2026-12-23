@@ -14,6 +14,10 @@
 
 - `POST /api/v1/nodes/{node_id}/rds`: the RDS settings of a station are sent to an RDS node over MQTT as the order `rds.apply`, with the states, roles and audit of the other orders; the node checks every rule. The contract copy was refreshed from NEXUSWAVE-API. Tried with doubles only, not with a real node.
 
+### Changed
+
+- README screenshot of the server answers taken again from the running server.
+
 ## [0.0.3] - Accounts, alarms, orders, chains and hardening
 
 - Installer (`deploy/install.sh`): it changes something only with `--apply`; every package needs its signature (`.tgz.sig.json`) checked with the key of the machine, so unsigned packages, the releases 0.0.2 among them, are refused; the `current` link is renamed over the old one; a change that does not answer puts the previous version back; `--rollback server|studio` returns to the version that ran before. Tried on a throwaway x86_64 machine of GitHub Actions, not on a compute module.
