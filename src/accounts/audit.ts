@@ -44,6 +44,15 @@ export class AuditLog {
       .catch((error: unknown) => console.error(error));
   }
 
+  /** Resolves when nothing is being written any more, also what was added while waiting. */
+  async flush(): Promise<void> {
+    let pending: Promise<unknown>;
+    do {
+      pending = this.queue;
+      await pending;
+    } while (pending !== this.queue);
+  }
+
   /** The newest entries first. */
   async read(limit: number): Promise<AuditEntry[]> {
     if (this.file === null) return this.memory.slice(-limit).reverse();
