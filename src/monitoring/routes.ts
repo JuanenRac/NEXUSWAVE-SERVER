@@ -5,7 +5,8 @@ import express, { type Express, type Request, type RequestHandler, type Response
 import { address, allow, type Accounts } from "../accounts/guard";
 import { FailureLimiter } from "../limiter";
 import type { AlarmStore } from "./alarms";
-import { COMMAND_NAMES, DEFAULT_TIMEOUT_MS, MAX_TIMEOUT_MS, MIN_TIMEOUT_MS, RF_ON, type CommandCenter, type CommandName } from "./commands";
+import { COMMAND_NAMES, DEFAULT_TIMEOUT_MS, MAX_TIMEOUT_MS, MIN_TIMEOUT_MS, RDS_APPLY, RF_ON, type CommandCenter, type CommandName } from "./commands";
+import { isRdsText } from "./rds";
 
 export interface MonitoringOptions {
   alarms: AlarmStore;
@@ -26,6 +27,8 @@ export function registerMonitoringRoutes(app: Express, options: MonitoringOption
   const now = options.now ?? Date.now;
   const operators = allow(accounts, adminToken, options.limiter ?? new FailureLimiter(), "admin", "technician", "operator");
   const small = express.json({ limit: 4096 });
+  // The settings are at most 8192 bytes; escaping them in JSON can double that.
+  const settingsBody = express.json({ limit: 32 * 1024 });
   const body = (request: Request): Record<string, unknown> => (isObject(request.body) ? request.body : {});
   const refuse = (response: Response, status: number, error: string): void => void response.status(status).json({ error });
   const note = (request: Request, response: Response, action: string, status: number, target: string): void =>
@@ -65,6 +68,25 @@ export function registerMonitoringRoutes(app: Express, options: MonitoringOption
     if (sent === "no_broker") return refuse(response, 503, "no_broker");
     if (sent === "busy") return refuse(response, 409, "busy");
     note(request, response, `command ${order}`, 202, nodeId);
+    response.status(202).json(sent);
+  });
+
+  app.post("/api/v1/nodes/:node_id/rds", operators, settingsBody, (request, response) => {
+    const nodeId = String(request.params.node_id);
+    const input = body(request);
+    const { settings, timeout_ms: timeout = DEFAULT_TIMEOUT_MS } = input;
+    if (
+      !NODE_ID.test(nodeId) ||
+      !onlyKeys(input, ["settings", "timeout_ms"]) ||
+      !isRdsText(settings) ||
+      typeof timeout !== "number" || !Number.isInteger(timeout) || timeout < MIN_TIMEOUT_MS || timeout > MAX_TIMEOUT_MS
+    ) {
+      return refuse(response, 400, "rejected");
+    }
+    const sent = commands.send(nodeId, RDS_APPLY, { settings }, timeout, response.locals.actor as string, now());
+    if (sent === "no_broker") return refuse(response, 503, "no_broker");
+    if (sent === "busy") return refuse(response, 409, "busy");
+    note(request, response, `command ${RDS_APPLY}`, 202, nodeId);
     response.status(202).json(sent);
   });
 
