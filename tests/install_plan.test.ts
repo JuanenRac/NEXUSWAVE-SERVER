@@ -29,7 +29,7 @@ test("a plan lists the checks, the steps and the settings, on ports of its own",
   // Without --apply nothing is done either.
   const bare = install("--server", server);
   assert.equal(bare.status, 0, bare.stderr);
-  assert.ok(bare.stdout.includes("Add --apply"));
+  assert.ok(bare.stdout.includes("plan only: nothing was changed"), "without --apply it is a plan");
   assert.ok(!existsSync("/opt/nexuswave"));
   const refused = install("--apply", "--server", server);
   assert.equal(refused.status, 1);
