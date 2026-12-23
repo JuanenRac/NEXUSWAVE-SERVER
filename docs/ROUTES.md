@@ -49,7 +49,7 @@
 | POST | `/api/v1/automation/override` | admin, technician or operator account, or the administrator token |
 | POST | `/api/v1/automation/release` | admin, technician or operator account, or the administrator token |
 
-Every route but `/healthz` answers `429` with `rate_limited` and `Retry-After` to an address that goes over `NEXUSWAVE_RATE_LIMIT_PER_MINUTE` requests in a minute. The limit is off (0) by default. Set it high enough for the screens that read every few seconds; behind a proxy set `NEXUSWAVE_TRUSTED_PROXY`, or everybody shares one count. The event socket is bounded by its number of clients instead.
+Every route but `/healthz` answers `429` with `rate_limited` and `Retry-After` to an address that goes over `NEXUSWAVE_RATE_LIMIT_PER_MINUTE` requests in a minute. The limit is 300 by default and `0` switches it off. Keep it high enough for the screens that read every few seconds (one Studio tab asks about 90 times a minute); behind a proxy set `NEXUSWAVE_TRUSTED_PROXY`, or everybody shares one count. The event socket is bounded by its number of clients instead.
 
 The contract of NEXUSWAVE-API says what each route answers and which roles may call it; `tests/conformance.test.ts` starts the server, calls every route and compares.
 

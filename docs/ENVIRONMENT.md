@@ -15,7 +15,7 @@ See `.env.example`. A wrong value stops the server at start.
 | `NEXUSWAVE_SESSION_IDLE_MINUTES`, `NEXUSWAVE_SESSION_MAX_MINUTES` | 30, 720 | [ACCOUNTS.md](ACCOUNTS.md) |
 | `NEXUSWAVE_AUDIT_MAX_BYTES` | 5000000 | the audit log is rotated at this size, one old file is kept |
 | `NEXUSWAVE_AUTH_MAX_FAILURES`, `NEXUSWAVE_AUTH_WINDOW_MS` | 10, 60000 | below |
-| `NEXUSWAVE_RATE_LIMIT_PER_MINUTE` | 0: no limit | [ROUTES.md](ROUTES.md) |
+| `NEXUSWAVE_RATE_LIMIT_PER_MINUTE` | 300 (`0`: no limit) | [ROUTES.md](ROUTES.md) |
 | `NEXUSWAVE_EVENTS_MAX_CLIENTS` | 64 | [ROUTES.md](ROUTES.md) |
 | `NEXUSWAVE_TRUSTED_PROXY` | empty | below |
 | `NEXUSWAVE_MQTT_URL` | empty: no MQTT | below, [INTEGRATION.md](INTEGRATION.md) |

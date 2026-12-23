@@ -5,7 +5,7 @@ import express, { type Express, type Request, type RequestHandler, type Response
 import { address, allow, type Accounts } from "../accounts/guard";
 import { FailureLimiter } from "../limiter";
 import type { AlarmStore } from "./alarms";
-import { COMMAND_NAMES, DEFAULT_TIMEOUT_MS, MAX_TIMEOUT_MS, MIN_TIMEOUT_MS, RDS_APPLY, RF_ON, type CommandCenter, type CommandName } from "./commands";
+import { COMMAND_NAMES, DEFAULT_TIMEOUT_MS, MAX_TIMEOUT_MS, MIN_TIMEOUT_MS, RDS_APPLY, RF_ON, TECHNICIAN_ONLY, type CommandCenter, type CommandName } from "./commands";
 import { isRdsText } from "./rds";
 
 export interface MonitoringOptions {
@@ -62,6 +62,10 @@ export function registerMonitoringRoutes(app: Express, options: MonitoringOption
       return refuse(response, 400, "rejected");
     }
     const order = name as CommandName;
+    if (TECHNICIAN_ONLY.includes(order) && response.locals.role === "operator") {
+      note(request, response, `refused command ${order}`, 403, nodeId);
+      return refuse(response, 403, "forbidden");
+    }
     // RF is never switched on by a request that does not say so.
     if (RF_ON.includes(order) && confirm !== true) return refuse(response, 409, "not_confirmed");
     const sent = commands.send(nodeId, order, args as Record<string, unknown> | undefined, timeout, response.locals.actor as string, now());
