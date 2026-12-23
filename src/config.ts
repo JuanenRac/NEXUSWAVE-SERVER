@@ -1,5 +1,6 @@
 // NEXUSWAVE-SERVER - settings from the environment.
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
+import { mqttSecurityFrom, type MqttSecurity } from "./mqttSecurity";
 
 export interface Config {
   host: string;
@@ -13,6 +14,8 @@ export interface Config {
   update: "off" | "helper" | "simulate";
   maintSocket: string;
   mqttUrl: string | null;
+  /** User, password and authority of the broker. */
+  mqttSecurity: MqttSecurity;
   simulateChain: boolean;
   /** The audio automation on simulated levels; off: there is none. */
   simulateAutomation: boolean;
@@ -123,6 +126,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     update: env.NEXUSWAVE_UPDATE_SIMULATE === "1" ? "simulate" : env.NEXUSWAVE_UPDATE === "1" ? "helper" : "off",
     maintSocket: env.NEXUSWAVE_MAINT_SOCKET || "/run/nexuswave-maintenance/helper.sock",
     mqttUrl: env.NEXUSWAVE_MQTT_URL || null,
+    mqttSecurity: mqttSecurityFrom(env),
     simulateChain: env.NEXUSWAVE_SIMULATE_CHAIN === "1",
     simulateAutomation: env.NEXUSWAVE_SIMULATE_AUTOMATION === "1",
     redundancyFile: env.NEXUSWAVE_REDUNDANCY_CONFIG || null,

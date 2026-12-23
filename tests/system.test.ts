@@ -30,7 +30,7 @@ async function start(context: TestContext, restart: (() => void) | null = null, 
       dataDir: null,
       logbook,
       health: () => ({ storage: "off", mqtt: "off", updates: "off", restart: restart !== null }),
-      settings: publicSettings(loadConfig({ NEXUSWAVE_ADMIN_TOKEN: ADMIN, NEXUSWAVE_MQTT_URL: "mqtt://someone:hidden@192.168.7.9" })),
+      settings: publicSettings(loadConfig({ NEXUSWAVE_ADMIN_TOKEN: ADMIN, NEXUSWAVE_MQTT_URL: "mqtts://someone:hidden@192.168.7.9" })),
       restart,
     });
   const server = app.listen(0, "127.0.0.1");

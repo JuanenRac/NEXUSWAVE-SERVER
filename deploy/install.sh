@@ -445,7 +445,7 @@ run install -d -m 0700 "$prefix/etc/tls"
 run install -d -m 0755 "$prefix/maintenance" "$prefix/web"
 run install -d -m 0700 "$prefix/maintenance/state"
 
-# The settings are written once. Updating starts switched off. The tokens are made on this machine and only written to
+# The settings are written once. Updating and MQTT start switched off. The tokens are made on this machine and only written to
 # server.env; they are never printed.
 secret() {
   if [ "$plan" = 1 ]; then echo "<48 random hexadecimal digits, made at installation>"
@@ -455,7 +455,8 @@ read_token=""
 if [ "$with_read_token" = 1 ]; then read_token="$(secret)"; fi
 admin_token="$(secret)"
 write_once "$prefix/etc/server.env" 0640 NEXUSWAVE_HOST=127.0.0.1 "NEXUSWAVE_PORT=$api_port" "NEXUSWAVE_READ_TOKEN=$read_token" "NEXUSWAVE_ADMIN_TOKEN=$admin_token" NEXUSWAVE_UPDATE= NEXUSWAVE_RESTART= \
-  NEXUSWAVE_REQUIRE_LOGIN=1 NEXUSWAVE_TRUSTED_PROXY=127.0.0.2
+  NEXUSWAVE_REQUIRE_LOGIN=1 NEXUSWAVE_TRUSTED_PROXY=127.0.0.2 \
+  NEXUSWAVE_MQTT_URL= NEXUSWAVE_MQTT_USERNAME= NEXUSWAVE_MQTT_PASSWORD_FILE= NEXUSWAVE_MQTT_CA_FILE= NEXUSWAVE_MQTT_ALLOW_PLAINTEXT=
 write_once "$prefix/etc/maintenance.env" 0600 "NEXUSWAVE_PORT=$api_port" NEXUSWAVE_MAINT_GITHUB= NEXUSWAVE_MAINT_PACKAGE= "NEXUSWAVE_UPDATE_PUBLIC_KEY=$trusted_key"
 # A machine installed without a key gets the one the packages were just checked with.
 if [ "$apply" = 1 ] && [ -z "$(setting "$prefix/etc/maintenance.env" NEXUSWAVE_UPDATE_PUBLIC_KEY)" ]; then

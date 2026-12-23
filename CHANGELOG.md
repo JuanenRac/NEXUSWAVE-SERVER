@@ -4,6 +4,11 @@
 
 - The limit of requests per client address is now on by default, at 300 a minute. `NEXUSWAVE_RATE_LIMIT_PER_MINUTE` changes it and `0` switches it off; an installation that never set it gets the limit when it is updated. The contract copy was refreshed from NEXUSWAVE-API.
 - The order `restart` of a node is refused to an operator account (`403 forbidden`): only an administrator or a technician restarts equipment. An operator still identifies nodes and starts and stops a transmitter.
+### Security
+
+- **Changes behaviour:** an unencrypted `mqtt://` or `ws://` link to another computer now stops the start unless `NEXUSWAVE_MQTT_ALLOW_PLAINTEXT=1`.
+- MQTT: user, password (`NEXUSWAVE_MQTT_PASSWORD` or the file `NEXUSWAVE_MQTT_PASSWORD_FILE`) and authority of the broker (`NEXUSWAVE_MQTT_CA_FILE`), with the certificate of an `mqtts://` or `wss://` broker always checked. A wrong setting stops the start without repeating any secret. The installer writes these settings, empty, on a first installation. Tested against a stand-in broker only.
+
 
 - README in eight languages (generated from NEXUSWAVE-DOCS): the RDS settings that travel from the server to the RDS node.
 

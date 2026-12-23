@@ -1,7 +1,6 @@
 // NEXUSWAVE-SERVER - entry point: HTTP, WebSocket and MQTT.
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 
-import { connect } from "mqtt";
 import { readFileSync } from "node:fs";
 import { mkdtemp } from "node:fs/promises";
 import { createServer } from "node:http";
@@ -31,6 +30,7 @@ import type { Health } from "./system/routes";
 import type { UpdateBackend } from "./maintenance/engine";
 import { HelperClient } from "./maintenance/service";
 import { simulatedEngine } from "./update/simulator";
+import { connectBroker } from "./mqttSecurity";
 
 const config = loadConfig(process.env);
 const logbook = new Logbook([config.ingestToken, config.readToken, config.adminToken]);
@@ -120,7 +120,7 @@ const restart = (): void => {
   void close(RESTART_EXIT);
 };
 let mqttUp = false;
-let broker: ReturnType<typeof connect> | null = null;
+let broker: ReturnType<typeof connectBroker> | null = null;
 const commands = new CommandCenter((topic, payload) => {
   if (broker === null || !mqttUp) return false;
   broker.publish(topic, payload, { qos: 1 });
@@ -155,7 +155,7 @@ broadcast = attachEvents(server, state, config.eventsMaxClients, reads, { rechec
 trustProxy(server, config.trustedProxy);
 
 if (config.mqttUrl !== null) {
-  broker = connect(config.mqttUrl);
+  broker = connectBroker(config.mqttUrl, config.mqttSecurity);
   broker.on("connect", () => {
     mqttUp = true;
     broker?.subscribe("nexuswave/+/#");
