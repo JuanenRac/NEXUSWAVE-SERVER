@@ -41,6 +41,12 @@
 | POST | `/api/v1/redundancy/{chain_id}/release` | administrator, technician or operator: end the manual override |
 | POST | `/api/v1/redundancy/{chain_id}/unlock` | administrator, technician or operator: clear the locks |
 | WebSocket | `/api/v1/events` | same host, and the header `Authorization: Bearer NEXUSWAVE_READ_TOKEN` when it is set; sends the node list; at most `NEXUSWAVE_EVENTS_MAX_CLIENTS` clients, which only listen |
+| GET | `/api/v1/automation` | anyone who reaches the server; bearer `NEXUSWAVE_READ_TOKEN` when it is set: the selected source and profile ([AUTOMATION.md](AUTOMATION.md)) |
+| GET | `/api/v1/automation/schedule` | anyone who reaches the server; bearer `NEXUSWAVE_READ_TOKEN` when it is set |
+| PUT | `/api/v1/automation/schedule` | admin or technician account, or the administrator token |
+| GET | `/api/v1/automation/history` | anyone who reaches the server; bearer `NEXUSWAVE_READ_TOKEN` when it is set; `?after=` a sequence number |
+| POST | `/api/v1/automation/override` | admin, technician or operator account, or the administrator token |
+| POST | `/api/v1/automation/release` | admin, technician or operator account, or the administrator token |
 
 Every route but `/healthz` answers `429` with `rate_limited` and `Retry-After` to an address that goes over `NEXUSWAVE_RATE_LIMIT_PER_MINUTE` requests in a minute. The limit is off (0) by default. Set it high enough for the screens that read every few seconds; behind a proxy set `NEXUSWAVE_TRUSTED_PROXY`, or everybody shares one count. The event socket is bounded by its number of clients instead.
 

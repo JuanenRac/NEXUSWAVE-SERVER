@@ -14,6 +14,8 @@ export interface Config {
   maintSocket: string;
   mqttUrl: string | null;
   simulateChain: boolean;
+  /** The audio automation on simulated levels; off: there is none. */
+  simulateAutomation: boolean;
   /** A JSON file with the switch settings of the main and backup chain; null: the defaults. */
   redundancyFile: string | null;
   /** How long a node has to answer an order with ACK or NACK. */
@@ -122,6 +124,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     maintSocket: env.NEXUSWAVE_MAINT_SOCKET || "/run/nexuswave-maintenance/helper.sock",
     mqttUrl: env.NEXUSWAVE_MQTT_URL || null,
     simulateChain: env.NEXUSWAVE_SIMULATE_CHAIN === "1",
+    simulateAutomation: env.NEXUSWAVE_SIMULATE_AUTOMATION === "1",
     redundancyFile: env.NEXUSWAVE_REDUNDANCY_CONFIG || null,
     chainStaleMs,
     chainMaxSkewMs: bounded(env, "NEXUSWAVE_CHAIN_MAX_SKEW_MS", 5000, 0, 3_600_000),
@@ -157,6 +160,7 @@ export function publicSettings(config: Config): Record<string, string | number |
     data_folder: config.dataDir !== null,
     mqtt: config.mqttUrl !== null,
     simulate_chain: config.simulateChain,
+    simulate_automation: config.simulateAutomation,
     updates: config.update,
     restart: config.restart,
     events_max_clients: config.eventsMaxClients,
