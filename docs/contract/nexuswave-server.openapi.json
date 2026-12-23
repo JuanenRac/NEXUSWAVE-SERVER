@@ -3321,6 +3321,501 @@
           "operator"
         ]
       }
+    },
+    "/api/v1/redundancy": {
+      "get": {
+        "summary": "State of each main and backup chain: selected leg, mode, locks and health of the legs",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RedundancyList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "A read token is configured and it is missing or wrong (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many wrong read tokens from this address (`too_many_attempts`); `Retry-After` gives the seconds to wait; or over the request limit of the server (`rate_limited`)",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "description": "Open by default; needs the bearer read token, or a session, when the server is set to ask for it. `simulated` says whether the state comes from simulated inputs.",
+        "security": [
+          {},
+          {
+            "readToken": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "x-nexuswave-roles": [
+          "admin",
+          "technician",
+          "operator",
+          "observer"
+        ]
+      }
+    },
+    "/api/v1/redundancy/{chain_id}/events": {
+      "get": {
+        "summary": "The switching events of one chain, oldest first",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RedundancyEventList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "A read token is configured and it is missing or wrong (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many wrong read tokens from this address (`too_many_attempts`); `Retry-After` gives the seconds to wait; or over the request limit of the server (`rate_limited`)",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such chain (`not_found`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          }
+        },
+        "description": "Events with a `sequence` above `after`; the oldest are dropped when the log is full.",
+        "security": [
+          {},
+          {
+            "readToken": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "x-nexuswave-roles": [
+          "admin",
+          "technician",
+          "operator",
+          "observer"
+        ],
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/redundancy/{chain_id}/override": {
+      "post": {
+        "summary": "Select the main or backup leg by hand and stop automatic switching",
+        "description": "The leg is selected whatever its health, also while the chain is locked. It changes which leg is selected and nothing else: no order goes to a transmitter and RF is never switched on.",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "adminToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "leg"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "leg": {
+                    "type": "string",
+                    "enum": [
+                      "main",
+                      "backup"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done; the state after it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RedundancyStatus"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not what is asked (`rejected`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The account has not the role (`forbidden`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such chain (`not_found`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body is too large (`payload_too_large`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many wrong attempts from this address (`too_many_attempts`); or over the request limit of the server (`rate_limited`); `Retry-After` gives the seconds to wait",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Neither an administrator token nor account exists (`admin_disabled`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          }
+        },
+        "x-nexuswave-roles": [
+          "admin",
+          "technician",
+          "operator"
+        ]
+      }
+    },
+    "/api/v1/redundancy/{chain_id}/release": {
+      "post": {
+        "summary": "End the manual override; automatic switching starts its waiting times again",
+        "description": "The selected leg stays. It changes which leg is selected and nothing else: no order goes to a transmitter and RF is never switched on.",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "adminToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done; the state after it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RedundancyStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The account has not the role (`forbidden`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such chain (`not_found`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many wrong attempts from this address (`too_many_attempts`); or over the request limit of the server (`rate_limited`); `Retry-After` gives the seconds to wait",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Neither an administrator token nor account exists (`admin_disabled`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          }
+        },
+        "x-nexuswave-roles": [
+          "admin",
+          "technician",
+          "operator"
+        ]
+      }
+    },
+    "/api/v1/redundancy/{chain_id}/unlock": {
+      "post": {
+        "summary": "Clear the flapping and split brain locks of a chain",
+        "description": "A conflict that is still there locks the chain again. It changes which leg is selected and nothing else: no order goes to a transmitter and RF is never switched on.",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "adminToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done; the state after it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RedundancyStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The account has not the role (`forbidden`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such chain (`not_found`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many wrong attempts from this address (`too_many_attempts`); or over the request limit of the server (`rate_limited`); `Retry-After` gives the seconds to wait",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Neither an administrator token nor account exists (`admin_disabled`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          }
+        },
+        "x-nexuswave-roles": [
+          "admin",
+          "technician",
+          "operator"
+        ]
+      }
     }
   },
   "components": {
@@ -4512,6 +5007,188 @@
         "required": [
           "job"
         ]
+      },
+      "RedundancyLeg": {
+        "type": "object",
+        "required": [
+          "leg",
+          "health",
+          "usable",
+          "reasons"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "leg": {
+            "type": "string",
+            "enum": [
+              "main",
+              "backup"
+            ]
+          },
+          "health": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "degraded",
+              "failed",
+              "unknown"
+            ]
+          },
+          "usable": {
+            "type": "boolean"
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "RedundancyStatus": {
+        "type": "object",
+        "required": [
+          "chain_id",
+          "active",
+          "mode",
+          "locks",
+          "term",
+          "time_ms",
+          "legs"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "chain_id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+          },
+          "active": {
+            "type": "string",
+            "enum": [
+              "main",
+              "backup"
+            ]
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "automatic",
+              "manual"
+            ]
+          },
+          "locks": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "flapping",
+                "split_brain"
+              ]
+            }
+          },
+          "term": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "time_ms": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "last_switch_ms": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "legs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RedundancyLeg"
+            }
+          }
+        }
+      },
+      "RedundancyList": {
+        "type": "object",
+        "required": [
+          "chains",
+          "simulated"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "chains": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RedundancyStatus"
+            }
+          },
+          "simulated": {
+            "type": "boolean"
+          }
+        }
+      },
+      "RedundancyEvent": {
+        "type": "object",
+        "required": [
+          "chain_id",
+          "sequence",
+          "time_ms",
+          "kind",
+          "reason"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "chain_id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+          },
+          "sequence": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "time_ms": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "leg_health",
+              "switch",
+              "override_set",
+              "override_released",
+              "locked",
+              "unlocked",
+              "no_usable_standby"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          },
+          "leg": {
+            "type": "string",
+            "enum": [
+              "main",
+              "backup"
+            ]
+          },
+          "by": {
+            "type": "string"
+          }
+        }
+      },
+      "RedundancyEventList": {
+        "type": "object",
+        "required": [
+          "events"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "events": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RedundancyEvent"
+            }
+          }
+        }
       }
     },
     "securitySchemes": {

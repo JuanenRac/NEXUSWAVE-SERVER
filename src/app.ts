@@ -13,6 +13,8 @@ import { FailureLimiter, RequestLimiter } from "./limiter";
 import { AlarmStore, parseAlarm } from "./monitoring/alarms";
 import { CommandCenter } from "./monitoring/commands";
 import { registerMonitoringRoutes } from "./monitoring/routes";
+import { registerRedundancyRoutes } from "./redundancy/routes";
+import { noRedundancy, type Redundancy } from "./redundancy/source";
 import type { NodeRegistry } from "./registry";
 import { Logbook } from "./system/logbook";
 import { registerSystemRoutes, type SystemOptions } from "./system/routes";
@@ -42,6 +44,7 @@ export function createApp(
   // Without a broker there is nowhere to send an order: the route answers no_broker.
   monitoring: { alarms: AlarmStore; commands: CommandCenter } = { alarms: new AlarmStore(), commands: new CommandCenter(() => false) },
   requests: RequestLimiter = new RequestLimiter(),
+  redundancy: Redundancy = noRedundancy(),
 ): Express {
   const app = express();
   app.disable("x-powered-by");
@@ -119,6 +122,7 @@ export function createApp(
   });
   registerSystemRoutes(app, system, accounts, adminToken, registry);
   registerMonitoringRoutes(app, { ...monitoring, accounts, adminToken, readable });
+  registerRedundancyRoutes(app, { redundancy, accounts, adminToken, readable });
   // The errors of the body parser, with the typed codes of the contract; no error answers with a stack trace.
   app.use((error: { type?: string; status?: number }, _request: Request, response: Response, next: NextFunction) => {
     if (error.type === "entity.too.large") {
