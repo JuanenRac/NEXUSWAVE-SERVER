@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Security
+
+- The HTTPS front checks that a requested file is below the folder of Studio before it looks at it; the release signing tool no longer builds a regular expression from its arguments, and the test of the front verifies its throwaway certificate (code scanning alerts).
+
 ### Changed
 
 - The installer refuses, for `--https-port` and `--api-port`, the ports of other software of the same machine (HYDRA-UMC, A.R.M.O.R., SYNWAVE, broker), also while that software is stopped.
