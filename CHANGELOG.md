@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Security
+
+- **Changes behaviour:** an unencrypted `mqtt://` or `ws://` link to another computer now stops the start unless `NEXUSWAVE_MQTT_ALLOW_PLAINTEXT=1`.
+- MQTT: user, password (`NEXUSWAVE_MQTT_PASSWORD` or the file `NEXUSWAVE_MQTT_PASSWORD_FILE`) and authority of the broker (`NEXUSWAVE_MQTT_CA_FILE`), with the certificate of an `mqtts://` or `wss://` broker always checked. A wrong setting stops the start without repeating any secret. The installer writes these settings, empty, on a first installation. Tested against a stand-in broker only.
+
+
 - README in eight languages (generated from NEXUSWAVE-DOCS): the RDS settings that travel from the server to the RDS node.
 
 - `POST /api/v1/nodes/{node_id}/rds`: the RDS settings of a station are sent to an RDS node over MQTT as the order `rds.apply`, with the states, roles and audit of the other orders; the node checks every rule. The contract copy was refreshed from NEXUSWAVE-API. Tried with doubles only, not with a real node.

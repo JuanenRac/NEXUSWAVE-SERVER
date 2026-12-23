@@ -71,6 +71,34 @@ No `Strict-Transport-Security` header is sent: it would apply to every port of t
 
 The HTTPS front tells the server the address of each client (`NEXUSWAVE_TRUSTED_PROXY`), so failed attempts are counted and audited per client.
 
+## MQTT broker
+
+The installer does not install or configure a broker. A first installation writes the MQTT settings to `server.env`, empty. To connect, fill them in ([ENVIRONMENT.md](ENVIRONMENT.md)) and restart `nexuswave-server`. Keep the password and the authority in files the service can read, outside `/home` and `/root`:
+
+```
+sudo install -m 0640 -g nexuswave /dev/null /opt/nexuswave/etc/mqtt.password   # then write the password, one line
+sudo install -m 0640 -g nexuswave ca.crt /opt/nexuswave/etc/mqtt-ca.crt
+```
+
+```
+NEXUSWAVE_MQTT_URL=mqtts://broker.example:8883
+NEXUSWAVE_MQTT_USERNAME=nexuswave-server
+NEXUSWAVE_MQTT_PASSWORD_FILE=/opt/nexuswave/etc/mqtt.password
+NEXUSWAVE_MQTT_CA_FILE=/opt/nexuswave/etc/mqtt-ca.crt
+```
+
+On the broker, turn anonymous access off and give each account only its topics. An example access list of Mosquitto, **not tried against a broker**, where each node signs in with its node id:
+
+```
+user nexuswave-server
+topic read nexuswave/#
+topic write nexuswave/+/node/command/#
+
+pattern readwrite nexuswave/%u/#
+```
+
+A server whose settings hold an `mqtt://` address of another computer without `NEXUSWAVE_MQTT_ALLOW_PLAINTEXT=1` does not start, so an upgrade of such a machine is undone: change the address to `mqtts://`, or set the switch, first.
+
 ## Removing it
 
 ```
