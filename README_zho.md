@@ -33,6 +33,10 @@ GPL-3.0-or-later - see LICENSE
 
 **现状：** 版本 0.0.3。在骨架之外，已有音频链的首批部分、可选账户和默认关闭的更新功能，仅经过自动化测试和仿真验证；下列其余功能为计划内容。尚未在真实硬件上进行任何测试。
 
+| | |
+|---|---|
+| 测试 | 200 (`node --test`) |
+
 ## 概述
 
 NEXUSWAVE 是用于生成、处理、分发、监测和控制模拟调频广播的模块化平台，由节点、子系统和工具组成。它处理 MPX 基带信号，不产生也不放大射频。
@@ -121,6 +125,7 @@ python tools/nexuswave_project_tool.py build-test .
 * **[NEXUSWAVE-TOOLS](https://github.com/JuanenRac/NEXUSWAVE-TOOLS)** - 测试、诊断与维护工具
 * **[NEXUSWAVE-UPDATER](https://github.com/JuanenRac/NEXUSWAVE-UPDATER)** - 在计算机上安装和更新 NEXUSWAVE
 * **[NEXUSWAVE-ANDROID](https://github.com/JuanenRac/NEXUSWAVE-ANDROID)** - Android 远程操作与监控
+* **[NEXUSWAVE-IOS](https://github.com/JuanenRac/NEXUSWAVE-IOS)** - 在 iPhone 上远程操作和监控
 * **[NEXUSWAVE-WATCH-ANDROID](https://github.com/JuanenRac/NEXUSWAVE-WATCH-ANDROID)** - Wear OS 手表上的状态与告警
 
 ## 👤 作者
