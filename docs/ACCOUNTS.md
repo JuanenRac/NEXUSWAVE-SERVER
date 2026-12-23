@@ -50,4 +50,4 @@ Sign-ins and their failures, changes of accounts, updates, backups and restores,
 
 ## Backup and restore
 
-A backup holds the accounts and the node list, encrypted (AES-256-GCM) with a passphrase of 12 characters or more that the server does not keep. Without the passphrase it cannot be opened. A restore replaces the accounts and the node list, signs everybody out and works on another machine. It does not replace the audit log, and it does not hold the settings of the server (`server.env`): copy those apart.
+A backup holds the accounts, the node list and the schedule, override and history of the audio automation when there are any, encrypted (AES-256-GCM) with a passphrase of 12 characters or more that the server does not keep. Without the passphrase it cannot be opened. A restore replaces the accounts, the node list and that automation data (a backup made before it was included leaves the automation as it is), signs everybody out and works on another machine. It does not replace the audit log, and it does not hold the settings of the server (`server.env`): copy those apart.
