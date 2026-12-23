@@ -8,6 +8,8 @@ import { SCHEMA_VERSION, type Envelope } from "../contracts";
 export const COMMAND_NAMES = ["identify", "restart", "transmitter.start", "transmitter.stop"] as const;
 export type CommandName = (typeof COMMAND_NAMES)[number];
 export const RF_ON: readonly CommandName[] = ["transmitter.start"];
+/** Orders that restart equipment: an operator may not give them. */
+export const TECHNICIAN_ONLY: readonly CommandName[] = ["restart"];
 
 export const SERVER_SOURCE = "nexuswave-server";
 export const DEFAULT_TIMEOUT_MS = 30_000;

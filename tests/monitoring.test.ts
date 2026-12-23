@@ -7,6 +7,7 @@ import type { AddressInfo } from "node:net";
 import { test } from "node:test";
 import { AuditLog } from "../src/accounts/audit";
 import { Sessions } from "../src/accounts/sessions";
+import type { Users } from "../src/accounts/users";
 import { createApp } from "../src/app";
 import { noChain } from "../src/chain";
 import type { Envelope } from "../src/contracts";
@@ -163,6 +164,37 @@ test("orders need a role, a known name and a confirmation for RF; the answer of 
     assert.equal(list.body.commands[0].status, "acknowledged");
   } finally {
     close();
+  }
+});
+
+test("an operator may identify and stop or start a transmitter, but only an administrator or a technician restarts", async () => {
+  const sent: string[] = [];
+  const sessions = new Sessions();
+  const byName = new Map(["admin", "technician", "operator"].map((role) => [role, { name: role, role }]));
+  const users = { get: (name: string) => byName.get(name), admins: () => 1 } as unknown as Users;
+  const audit = new AuditLog();
+  const monitoring = { alarms: new AlarmStore(), commands: new CommandCenter((_topic, payload) => (sent.push(payload), true)) };
+  const app = createApp(new NodeRegistry(), TOKEN, () => {}, noChain, new FailureLimiter(), new ReadGuard(), { adminToken: ADMIN, backend: null },
+    { users, sessions, audit }, () => {}, undefined, monitoring);
+  const server = createServer(app);
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/v1/nodes/mpx-1/commands`;
+  const order = async (token: string, body: unknown) =>
+    (await fetch(url, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify(body) })).status;
+  try {
+    const operator = sessions.create("operator");
+    assert.equal(await order(operator, { name: "restart" }), 403);
+    assert.equal(sent.length, 0);
+    assert.equal((await audit.read(1))[0].action, "refused command restart");
+    assert.equal(await order(operator, { name: "identify" }), 202);
+    assert.equal(await order(operator, { name: "transmitter.start", confirm: true }), 202);
+    assert.equal(await order(operator, { name: "transmitter.stop" }), 202);
+    assert.equal(await order(sessions.create("technician"), { name: "restart" }), 202);
+    assert.equal(await order(sessions.create("admin"), { name: "restart" }), 202);
+    assert.equal(await order(ADMIN, { name: "restart" }), 202);
+    assert.equal(sent.length, 6);
+  } finally {
+    server.close();
   }
 });
 

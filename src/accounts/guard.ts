@@ -33,7 +33,7 @@ export function signedIn(accounts: Accounts, authorization: string | undefined, 
 
 /**
  * Lets through an account that has one of the roles, or the administrator token. The name of the caller is left in
- * `response.locals.actor`. With neither a token nor an administrator account the route is closed (503).
+ * `response.locals.actor` and its role in `response.locals.role` (the token is an admin). With neither a token nor an administrator account the route is closed (503).
  */
 export function allow(accounts: Accounts, adminToken: string | null, limiter: FailureLimiter, ...roles: Role[]) {
   return (request: Request, response: Response, next: NextFunction): void => {
@@ -56,11 +56,13 @@ export function allow(accounts: Accounts, adminToken: string | null, limiter: Fa
         return;
       }
       response.locals.actor = user.name;
+      response.locals.role = user.role;
       next();
       return;
     }
     if (adminToken !== null && sameText(request.headers.authorization ?? "", `Bearer ${adminToken}`)) {
       response.locals.actor = TOKEN_ACTOR;
+      response.locals.role = "admin";
       next();
       return;
     }

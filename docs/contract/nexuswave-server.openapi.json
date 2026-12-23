@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "NEXUSWAVE server API",
-    "version": "0.0.2",
+    "version": "0.0.3",
     "license": {
       "name": "GPL-3.0-or-later"
     }
@@ -3091,8 +3091,8 @@
     },
     "/api/v1/nodes/{node_id}/commands": {
       "post": {
-        "summary": "Send an order to a node over MQTT; the node answers ACK or NACK and then done or failed",
-        "description": "Nothing is ever sent without this request. `transmitter.start` switches RF on and needs `confirm: true`.",
+        "summary": "Send an order to a node over MQTT; the node answers ACK or NACK and then done or failed; an operator may not send `restart`",
+        "description": "Nothing is ever sent without this request. `transmitter.start` switches RF on and needs `confirm: true`. An operator may not send `restart`, which answers `403`; the other orders are open to all the roles listed.",
         "security": [
           {
             "session": []
@@ -3179,7 +3179,7 @@
             }
           },
           "403": {
-            "description": "The account has not the role (`forbidden`)",
+            "description": "The account has not the role (`forbidden`), also an operator that asks for `restart`",
             "content": {
               "application/json": {
                 "schema": {
@@ -3241,7 +3241,13 @@
           "admin",
           "technician",
           "operator"
-        ]
+        ],
+        "x-nexuswave-order-roles": {
+          "restart": [
+            "admin",
+            "technician"
+          ]
+        }
       }
     },
     "/api/v1/commands": {
@@ -6120,11 +6126,11 @@
   },
   "x-nexuswave-rate-limits": {
     "requests": {
-      "description": "Requests of one address in a window, /healthz excepted. Off (0) unless it is set.",
+      "description": "Requests of one address in a window, /healthz excepted. 300 unless it is set; 0 switches it off.",
       "status": 429,
       "error": "rate_limited",
       "window_ms": 60000,
-      "default": 0,
+      "default": 300,
       "setting": "NEXUSWAVE_RATE_LIMIT_PER_MINUTE"
     },
     "failed_authentication": {

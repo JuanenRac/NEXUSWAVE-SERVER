@@ -329,8 +329,16 @@ test("a server with nothing set up refuses with declared answers", { timeout: 60
   for (const { name, method } of operations) await call(name, { body: method === "GET" ? undefined : {} });
 });
 
-test("the request limit starts off, counts each address by itself and forgets after its window", () => {
-  assert.equal(loadConfig({}).rateLimitPerMinute, 0);
+test("the request limit of the server starts at 300 a minute and can be changed or switched off", () => {
+  assert.equal(loadConfig({}).rateLimitPerMinute, 300);
+  assert.equal(loadConfig({ NEXUSWAVE_RATE_LIMIT_PER_MINUTE: "" }).rateLimitPerMinute, 300);
+  assert.equal(loadConfig({ NEXUSWAVE_RATE_LIMIT_PER_MINUTE: "0" }).rateLimitPerMinute, 0);
+  const standard = new RequestLimiter(loadConfig({}).rateLimitPerMinute, 60_000, () => 0);
+  for (let i = 0; i < 300; i += 1) assert.equal(standard.take("a"), 0);
+  assert.equal(standard.take("a"), 60_000);
+});
+
+test("the request limit counts each address by itself and forgets after its window", () => {
   assert.equal(loadConfig({ NEXUSWAVE_RATE_LIMIT_PER_MINUTE: "600" }).rateLimitPerMinute, 600);
   assert.throws(() => loadConfig({ NEXUSWAVE_RATE_LIMIT_PER_MINUTE: "-1" }));
   const off = new RequestLimiter();

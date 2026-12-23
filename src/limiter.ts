@@ -3,7 +3,8 @@
 
 /**
  * Requests of each client in a window that starts with the first one; past the limit the client waits for the end of the
- * window. A limit of 0 switches it off, which is the default. The table is bounded as the one below is.
+ * window. A limit of 0 switches it off, which is what this class does when it is given none: the server gives it the setting,
+ * 300 a minute unless set otherwise. The table is bounded as the one below is.
  */
 export class RequestLimiter {
   private readonly clients = new Map<string, { count: number; since: number }>();

@@ -17,6 +17,8 @@ Payload (`alarm` of NEXUSWAVE-CORE): `code`, `severity` (`info`, `warning`, `cri
 
 `POST /api/v1/nodes/{node_id}/commands` with `name`, and optionally `arguments`, `timeout_ms` (1000 to 600000, default 30000) and `confirm`. The only names are `identify`, `restart`, `transmitter.start` and `transmitter.stop`. The server never sends an order on its own, and `transmitter.start`, which switches RF on, is refused without `confirm: true`.
 
+An administrator, a technician or an operator may give orders, except `restart`, which an operator may not (`403 forbidden`, written to the audit log). The administrator token counts as an administrator.
+
 The order is published on `nexuswave/<node_id>/node/command` (QoS 1, not retained) as a `node.command` message whose `msg_id` and `request_id` are the same. The node answers on `nexuswave/<node_id>/node/command/result` with a `node.command.result` message, `correlation_id` = `request_id`, and `result`:
 
 | result | status of the order |
