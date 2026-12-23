@@ -18,6 +18,7 @@ import { Sessions } from "../src/accounts/sessions";
 import { codeAt, STEP_S } from "../src/accounts/totp";
 import { ROLES, Users, type Role } from "../src/accounts/users";
 import { createApp } from "../src/app";
+import { simulatedAutomation } from "../src/automation/engine";
 import { simulatedRedundancy, SIMULATED_CHAIN_ID } from "../src/redundancy/source";
 import { simulatedChainFrom } from "../src/chain";
 import { loadConfig, publicSettings } from "../src/config";
@@ -83,7 +84,7 @@ async function world(t: { after: (work: () => Promise<void>) => void }) {
     settings: publicSettings(loadConfig({})),
     restart: () => {},
   };
-  return { accounts, engine, release, registry, alarms, commands, system, redundancy: simulatedRedundancy() };
+  return { accounts, engine, release, registry, alarms, commands, system, redundancy: simulatedRedundancy(), automation: simulatedAutomation() };
 }
 
 type World = Awaited<ReturnType<typeof world>>;
@@ -96,7 +97,8 @@ async function start(state: World | null, succeeded = new Set<string>(), request
     : createApp(
         state.registry, INGEST, undefined, simulatedChainFrom(0), new FailureLimiter(), reads,
         { adminToken: ADMIN, backend: state.engine, limiter: new FailureLimiter() }, state.accounts, undefined, state.system,
-        { alarms: state.alarms, commands: state.commands }, requests, state.redundancy,
+        { alarms: state.alarms, commands: state.commands }, requests, state.redundancy, undefined,
+        { engine: state.automation, save: () => {} },
       );
   const server = app.listen(0, "127.0.0.1");
   await once(server, "listening");
@@ -182,6 +184,19 @@ test("every operation of the contract succeeds with an answer of the declared sh
   for (const name of ["GET /api/v1/redundancy/{chain_id}/events", "POST /api/v1/redundancy/{chain_id}/release"]) {
     assert.equal((await call(name, { auth: admin })).status, 404, name);
   }
+
+  assert.equal((await call("GET /api/v1/automation", { auth: READ })).body.available, true);
+  const schedule = (await call("GET /api/v1/automation/schedule", { auth: READ })).body;
+  const entry = { id: "news", name: "News", days: ["mon"], start: "08:00", end: "09:00", source: "reserve", profile: "day" };
+  const next = { ...schedule, entries: [entry] };
+  assert.equal((await call("PUT /api/v1/automation/schedule", { auth: admin, body: next })).body.revision, 1);
+  assert.equal((await call("PUT /api/v1/automation/schedule", { auth: admin, body: next })).status, 409);
+  assert.equal((await call("PUT /api/v1/automation/schedule", { auth: admin, body: {} })).status, 400);
+  const choice = { source: "reserve", profile: "day", minutes: 5 };
+  assert.equal((await call("POST /api/v1/automation/override", { auth: admin, body: choice })).body.mode, "manual");
+  assert.equal((await call("POST /api/v1/automation/override", { auth: admin, body: { source: "none", profile: "day" } })).status, 400);
+  assert.equal((await call("POST /api/v1/automation/release", { auth: admin })).body.mode, "automatic");
+  assert.ok((await call("GET /api/v1/automation/history", { auth: READ })).body.events.length >= 3);
 
   await call("GET /api/v1/users", { auth: admin });
   await call("PATCH /api/v1/users/{name}", { auth: admin, params: { name: "observer-1" }, body: { role: "observer" } });

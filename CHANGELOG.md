@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Audio automation under `/api/v1/automation`, on simulated levels only (`NEXUSWAVE_SIMULATE_AUTOMATION=1`, off by default): timed changes of source and profile with weekly and dated entries in a chosen time zone, silence fallback, manual override with an optional duration and a history, kept in the data folder. It only selects: no order goes to a node and RF is never switched on. The contract copy was refreshed from NEXUSWAVE-API. Nothing of this has been tried with equipment (`docs/AUTOMATION.md`).
+
 - Main and backup chain: the five routes under `/api/v1/redundancy` (state, events, manual override, release, unlock) with the switch rules of NEXUSWAVE-CORE, on a simulated chain only (`NEXUSWAVE_SIMULATE_CHAIN=1`; without it the list is empty). An order only selects a leg and never switches RF on. Automatic return is off unless the file of `NEXUSWAVE_REDUNDANCY_CONFIG` sets it (`docs/REDUNDANCY.md`). The contract copy was refreshed from NEXUSWAVE-API. Nothing of this has been tried with equipment.
 - A test starts the server, calls every operation of the contract and compares each status and body with it, the roles of each account and the limits included (`tests/conformance.test.ts`). The copy of the contract was updated.
 - A limit of requests per client address, off unless `NEXUSWAVE_RATE_LIMIT_PER_MINUTE` is set: `429` `rate_limited` with `Retry-After`; `/healthz` is never counted.

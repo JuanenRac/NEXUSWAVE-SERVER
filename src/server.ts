@@ -12,6 +12,7 @@ import { AuditLog } from "./accounts/audit";
 import { signedIn, type Accounts } from "./accounts/guard";
 import { Sessions } from "./accounts/sessions";
 import { Users } from "./accounts/users";
+import { simulatedAutomation } from "./automation/engine";
 import { createApp } from "./app";
 import { ChainFeed, connectChainFeed, noChain, simulatedChainFrom } from "./chain";
 import { checkedHost, loadConfig, publicSettings } from "./config";
@@ -44,10 +45,23 @@ const accounts: Accounts = {
 if (folder !== null) registry.replace(parseNodes((await folder.read("nodes.json")) ?? []) ?? []);
 const alarms = new AlarmStore();
 if (folder !== null) alarms.restore(await folder.read("alarms.json"));
+// The audio automation exists only in the simulation; its schedule, override and history are kept with a data folder.
+const automation = config.simulateAutomation ? simulatedAutomation() : null;
+if (folder !== null) automation?.restore(await folder.read("automation.json"));
+let writtenAutomation = 0;
+const saveAutomation = async (): Promise<void> => {
+  if (folder === null || automation === null || automation.version === writtenAutomation) return;
+  const version = automation.version;
+  await folder.write("automation.json", automation.snapshot());
+  writtenAutomation = version;
+};
+// Its rules run on their own, asked or not, so that the history has the time of each change.
+if (automation !== null) setInterval(() => void automation.state(), TICK_MS).unref();
 let written = JSON.stringify(registry.snapshot());
 let writtenAlarms = JSON.stringify(alarms.list());
 const save = async (): Promise<void> => {
   if (folder === null) return;
+  await saveAutomation();
   const nodes = registry.snapshot();
   const text = JSON.stringify(nodes);
   if (text !== written) {
@@ -122,6 +136,7 @@ const server = createServer(createApp(registry, config.ingestToken, () => broadc
   new RequestLimiter(config.rateLimitPerMinute),
   redundancy,
   { headers: config.securityHeaders, ownHost: checkedHost(config) },
+  { engine: automation, save: () => void saveAutomation().catch((error: unknown) => console.error(error)) },
 ));
 broadcast = attachEvents(server, state, config.eventsMaxClients, reads, { recheck: config.eventsRecheck, ownHost: checkedHost(config) });
 trustProxy(server, config.trustedProxy);
