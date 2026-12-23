@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.0.3] - Accounts, alarms, orders, chains and hardening
+
 - Installer (`deploy/install.sh`): it changes something only with `--apply`; every package needs its signature (`.tgz.sig.json`) checked with the key of the machine, so unsigned packages, the releases 0.0.2 among them, are refused; the `current` link is renamed over the old one; a change that does not answer puts the previous version back; `--rollback server|studio` returns to the version that ran before. Tried on a throwaway x86_64 machine of GitHub Actions, not on a compute module.
 
 - The encrypted backup and its restore now include the schedule, override and history of the audio automation, also while automation is off. A backup made before this leaves the automation as it is; automation data that does not follow the rules makes the whole restore refused.
