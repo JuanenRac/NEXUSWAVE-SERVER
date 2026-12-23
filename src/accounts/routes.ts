@@ -5,6 +5,7 @@ import express, { type Express, type Request, type Response } from "express";
 import { FailureLimiter } from "../limiter";
 import { parseNodes, type NodeRegistry } from "../registry";
 import packageInfo from "../../package.json" with { type: "json" };
+import { parseSaved, type AutomationBackup } from "../automation/backup";
 import { openBackup, sealBackup } from "./crypto";
 import { address, allow, bearer, signedIn, type Accounts } from "./guard";
 import { recoveryCode } from "./recovery";
@@ -17,6 +18,8 @@ export const RESTORE_MAX_BYTES = 900 * 1024;
 const MAX_HASHING = 4;
 
 export interface AccountOptions {
+  /** Keeps the audio automation in the backup; without it the backup has none. */
+  automation?: AutomationBackup;
   accounts: Accounts;
   adminToken: string | null;
   registry: NodeRegistry;
@@ -244,7 +247,8 @@ export function registerAccountRoutes(app: Express, options: AccountOptions): vo
   app.post("/api/v1/backup", admin, small, stored(async (users, request, response) => {
     const { passphrase } = body(request);
     if (!isPassword(passphrase)) return refuse(response, 400, "weak_password");
-    const content = { users: users.export(), nodes: registry.snapshot() };
+    const automation = (await options.automation?.read()) ?? null;
+    const content = { users: users.export(), nodes: registry.snapshot(), ...(automation === null ? {} : { automation }) };
     const file = await hashed(response, () => sealBackup(passphrase, content, packageInfo.version, new Date(now())));
     if (file === undefined) return;
     note(request, actorOf(response), "backup", 200);
@@ -257,11 +261,13 @@ export function registerAccountRoutes(app: Express, options: AccountOptions): vo
     if (typeof passphrase !== "string") return refuse(response, 400, "bad_backup");
     const content = await hashed(response, () => openBackup(passphrase, backup));
     if (content === undefined) return;
-    const data = (content ?? {}) as { users?: unknown; nodes?: unknown };
+    const data = (content ?? {}) as { users?: unknown; nodes?: unknown; automation?: unknown };
     const restored = parseBackupUsers(data.users);
     const nodes = parseNodes(data.nodes);
+    // A backup without automation data (an older one) leaves what there is.
+    const automation = data.automation === undefined ? undefined : parseSaved(data.automation);
     // Everything is checked before anything is changed.
-    if (restored === null || nodes === null) {
+    if (restored === null || nodes === null || automation === null) {
       note(request, actorOf(response), "restore", 400);
       return refuse(response, 400, "bad_backup");
     }
@@ -269,6 +275,7 @@ export function registerAccountRoutes(app: Express, options: AccountOptions): vo
     const actor = actorOf(response);
     await users.replace(restored);
     registry.replace(nodes);
+    if (automation !== undefined) await options.automation?.write(automation);
     accounts.sessions.endAll();
     options.onRestore?.();
     note(request, actor, "restore", 200);
