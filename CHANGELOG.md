@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- README in eight languages brought up to date with what is on `main`, generated from NEXUSWAVE-DOCS. The server picture is taken again from the running server.
+
 - A test starts the server, calls every operation of the contract and compares each status and body with it, the roles of each account and the limits included (`tests/conformance.test.ts`). The copy of the contract was updated.
 - A limit of requests per client address, off unless `NEXUSWAVE_RATE_LIMIT_PER_MINUTE` is set: `429` `rate_limited` with `Retry-After`; `/healthz` is never counted.
 - Alarms: the server keeps the `node.alarm.event` messages (active list and history, in the data folder), answers `GET /api/v1/alarms` and takes acknowledgements (`POST /api/v1/alarms/acknowledge`). A message of that kind with a payload that is not an alarm is now refused.
