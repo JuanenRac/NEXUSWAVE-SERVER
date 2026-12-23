@@ -8,6 +8,7 @@ The server knows the state of the nodes and serves it to the clients. It is not 
 | Routes | `src/app.ts`, `src/access.ts`, `src/limiter.ts` | the HTTP routes, who may read and send, failed attempts |
 | Messages and nodes | `src/contracts.ts`, `src/registry.ts` | the envelope of the contract and the node list |
 | Chain status | `src/chain.ts` | what each node publishes over MQTT, or simulated values |
+| Main and backup chain | `src/redundancy/` | the switch rules of NEXUSWAVE-CORE, a simulated chain and its routes |
 | Events | `src/events.ts` | the WebSocket |
 | Accounts | `src/accounts/` | users, roles, sessions, second factor, audit log |
 | System | `src/system/` | health, logs, diagnostics, restart |
