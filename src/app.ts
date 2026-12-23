@@ -10,6 +10,9 @@ import { Sessions } from "./accounts/sessions";
 import { MESSAGE_MAX_BYTES, parseEnvelope } from "./contracts";
 import { noChain, type ChainSource } from "./chain";
 import { FailureLimiter } from "./limiter";
+import { AlarmStore, parseAlarm } from "./monitoring/alarms";
+import { CommandCenter } from "./monitoring/commands";
+import { registerMonitoringRoutes } from "./monitoring/routes";
 import type { NodeRegistry } from "./registry";
 import { Logbook } from "./system/logbook";
 import { registerSystemRoutes, type SystemOptions } from "./system/routes";
@@ -36,6 +39,8 @@ export function createApp(
   accounts: Accounts = { users: null, sessions: new Sessions(), audit: new AuditLog() },
   onRestore: () => void = () => {},
   system: SystemOptions = noSystem(),
+  // Without a broker there is nowhere to send an order: the route answers no_broker.
+  monitoring: { alarms: AlarmStore; commands: CommandCenter } = { alarms: new AlarmStore(), commands: new CommandCenter(() => false) },
 ): Express {
   const app = express();
   app.disable("x-powered-by");
@@ -83,10 +88,13 @@ export function createApp(
   };
   app.post("/api/v1/messages", authorize, express.json({ limit: MESSAGE_MAX_BYTES }), (request, response) => {
     const message = parseEnvelope(request.body);
-    if (message === null || !registry.record(message, Date.now())) {
+    const alarm = message?.msg_type === "node.alarm.event" ? parseAlarm(message) : null;
+    if (message === null || (message.msg_type === "node.alarm.event" && alarm === null) || !registry.record(message, Date.now())) {
       response.status(400).json({ error: "rejected" });
       return;
     }
+    if (alarm !== null) monitoring.alarms.apply(alarm, Date.now());
+    monitoring.commands.reply(message, Date.now());
     onChange();
     response.status(202).json({ accepted: message.msg_id });
   });
@@ -103,6 +111,7 @@ export function createApp(
     limiter: new FailureLimiter(),
   });
   registerSystemRoutes(app, system, accounts, adminToken, registry);
+  registerMonitoringRoutes(app, { ...monitoring, accounts, adminToken, readable });
   // The errors of the body parser, with the typed codes of the contract; no error answers with a stack trace.
   app.use((error: { type?: string; status?: number }, _request: Request, response: Response, next: NextFunction) => {
     if (error.type === "entity.too.large") {

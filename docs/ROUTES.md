@@ -31,6 +31,10 @@
 | GET | `/api/v1/system/logs` | administrator or technician: the last lines of the server (`limit`, 1 to 1000) |
 | GET | `/api/v1/system/diagnostics` | administrator or technician: a diagnostics file without secrets, account names or addresses |
 | POST | `/api/v1/system/restart` | administrator, with `confirm` = `restart`; off unless `NEXUSWAVE_RESTART=1` |
+| GET | `/api/v1/alarms` | anyone who reaches the server; bearer `NEXUSWAVE_READ_TOKEN` when it is set: active alarms and history ([ALARMS_AND_COMMANDS.md](ALARMS_AND_COMMANDS.md)) |
+| POST | `/api/v1/alarms/acknowledge` | administrator, technician or operator |
+| POST | `/api/v1/nodes/{node_id}/commands` | administrator, technician or operator: an order to a node over MQTT; `transmitter.start` needs `confirm` |
+| GET | `/api/v1/commands` | administrator, technician or operator |
 | WebSocket | `/api/v1/events` | same host, and the header `Authorization: Bearer NEXUSWAVE_READ_TOKEN` when it is set; sends the node list; at most `NEXUSWAVE_EVENTS_MAX_CLIENTS` clients, which only listen |
 
 "Administrator" means a signed in account with that role, or the bearer `NEXUSWAVE_ADMIN_TOKEN`. When reading needs a login, a session token serves as well as the read token. See [ACCOUNTS.md](ACCOUNTS.md).
