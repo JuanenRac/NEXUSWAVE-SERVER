@@ -4,6 +4,8 @@
 import express, { type Express, type NextFunction, type Request, type Response } from "express";
 import { API_HEADERS, clientAddress, hostAllowed, ReadGuard, sameText } from "./access";
 import { AuditLog } from "./accounts/audit";
+import type { Automation } from "./automation/engine";
+import { registerAutomationRoutes } from "./automation/routes";
 import type { Accounts } from "./accounts/guard";
 import { registerAccountRoutes } from "./accounts/routes";
 import { Sessions } from "./accounts/sessions";
@@ -53,6 +55,8 @@ export function createApp(
   requests: RequestLimiter = new RequestLimiter(),
   redundancy: Redundancy = noRedundancy(),
   { headers = true, ownHost = null }: Protection = {},
+  // Null: automation is off. `save` keeps what a route changed.
+  automation: { engine: Automation | null; save: () => void } = { engine: null, save: () => {} },
 ): Express {
   const app = express();
   app.disable("x-powered-by");
@@ -145,6 +149,7 @@ export function createApp(
   registerSystemRoutes(app, system, accounts, adminToken, registry, admins);
   registerMonitoringRoutes(app, { ...monitoring, accounts, adminToken, readable, limiter: admins });
   registerRedundancyRoutes(app, { redundancy, accounts, adminToken, readable, limiter: admins });
+  registerAutomationRoutes(app, { automation: automation.engine, save: automation.save, accounts, adminToken, readable, limiter: admins });
   // The errors of the body parser, with the typed codes of the contract; no error answers with a stack trace.
   app.use((error: { type?: string; status?: number }, _request: Request, response: Response, next: NextFunction) => {
     if (error.type === "entity.too.large") {
