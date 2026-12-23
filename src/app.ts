@@ -4,6 +4,7 @@
 import express, { type Express, type NextFunction, type Request, type Response } from "express";
 import { API_HEADERS, clientAddress, hostAllowed, ReadGuard, sameText } from "./access";
 import { AuditLog } from "./accounts/audit";
+import type { AutomationBackup } from "./automation/backup";
 import type { Automation } from "./automation/engine";
 import { registerAutomationRoutes } from "./automation/routes";
 import type { Accounts } from "./accounts/guard";
@@ -56,7 +57,7 @@ export function createApp(
   redundancy: Redundancy = noRedundancy(),
   { headers = true, ownHost = null }: Protection = {},
   // Null: automation is off. `save` keeps what a route changed.
-  automation: { engine: Automation | null; save: () => void } = { engine: null, save: () => {} },
+  automation: { engine: Automation | null; save: () => void; backup?: AutomationBackup } = { engine: null, save: () => {} },
 ): Express {
   const app = express();
   app.disable("x-powered-by");
@@ -140,6 +141,7 @@ export function createApp(
     accounts,
     adminToken,
     registry,
+    automation: automation.backup,
     onRestore: () => {
       onRestore();
       onChange();

@@ -25,7 +25,7 @@
 | PATCH | `/api/v1/users/{name}` | administrator: another role or password, or `reset_2fa` |
 | DELETE | `/api/v1/users/{name}` | administrator; the last administrator stays |
 | GET | `/api/v1/audit` | administrator or technician: who did what, newest first |
-| POST | `/api/v1/backup` | administrator, with a passphrase: accounts and nodes, encrypted |
+| POST | `/api/v1/backup` | administrator, with a passphrase: accounts, nodes and audio automation, encrypted |
 | POST | `/api/v1/restore` | administrator: puts a backup in place and signs everybody out |
 | GET | `/api/v1/system` | administrator or technician: version, uptime, machine figures and health |
 | GET | `/api/v1/system/logs` | administrator or technician: the last lines of the server (`limit`, 1 to 1000) |

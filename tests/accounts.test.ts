@@ -9,6 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { ReadGuard } from "../src/access";
+import { sealBackup } from "../src/accounts/crypto";
 import { AuditLog } from "../src/accounts/audit";
 import { signedIn, type Accounts } from "../src/accounts/guard";
 import { newRecoveryCodes } from "../src/accounts/recovery";
@@ -226,6 +227,20 @@ test("a backup restores the accounts and the nodes on another machine, and a bad
     assert.equal((await call("GET", "/api/v1/me", token)).status, 401);
     assert.equal(registry.snapshot()[0].node_id, "mpx-1");
     assert.equal((await login(call, "root", pass, codeAt(secret, Math.floor(Date.now() / 30_000)))).status, 200);
+  });
+});
+
+test("a restore with automation data that is not valid changes nothing", async () => {
+  await withServer(await open(await folder()), async (call, registry) => {
+    await make(call, "root", "admin");
+    const { token } = (await login(call, "root")).body;
+    registry.replace([{ node_id: "mpx-1", last_seen_ms: 5, last_message: "state.heartbeat" }]);
+    const content = { users: [], nodes: [], automation: { schedule: {}, override: null, events: [] } };
+    const backup = await sealBackup(pass, content, "0.0.2", new Date(0));
+    const reply = await call("POST", "/api/v1/restore", token, { passphrase: pass, backup, confirm: "restore" });
+    assert.deepEqual(reply.body, { error: "bad_backup" });
+    assert.equal(registry.snapshot().length, 1);
+    assert.equal((await call("GET", "/api/v1/me", token)).status, 200);
   });
 });
 
