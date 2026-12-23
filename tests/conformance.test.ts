@@ -18,6 +18,7 @@ import { Sessions } from "../src/accounts/sessions";
 import { codeAt, STEP_S } from "../src/accounts/totp";
 import { ROLES, Users, type Role } from "../src/accounts/users";
 import { createApp } from "../src/app";
+import { simulatedRedundancy, SIMULATED_CHAIN_ID } from "../src/redundancy/source";
 import { simulatedChainFrom } from "../src/chain";
 import { loadConfig, publicSettings } from "../src/config";
 import { FailureLimiter, RequestLimiter } from "../src/limiter";
@@ -82,7 +83,7 @@ async function world(t: { after: (work: () => Promise<void>) => void }) {
     settings: publicSettings(loadConfig({})),
     restart: () => {},
   };
-  return { accounts, engine, release, registry, alarms, commands, system };
+  return { accounts, engine, release, registry, alarms, commands, system, redundancy: simulatedRedundancy() };
 }
 
 type World = Awaited<ReturnType<typeof world>>;
@@ -95,7 +96,7 @@ async function start(state: World | null, succeeded = new Set<string>(), request
     : createApp(
         state.registry, INGEST, undefined, simulatedChainFrom(0), new FailureLimiter(), reads,
         { adminToken: ADMIN, backend: state.engine, limiter: new FailureLimiter() }, state.accounts, undefined, state.system,
-        { alarms: state.alarms, commands: state.commands }, requests,
+        { alarms: state.alarms, commands: state.commands }, requests, state.redundancy,
       );
   const server = app.listen(0, "127.0.0.1");
   await once(server, "listening");
@@ -168,6 +169,19 @@ test("every operation of the contract succeeds with an answer of the declared sh
   const order = { name: "identify", arguments: {} };
   await call("POST /api/v1/nodes/{node_id}/commands", { auth: admin, params: { node_id: "mpx-1" }, body: order });
   await call("GET /api/v1/commands", { auth: admin });
+
+  const chain = { chain_id: SIMULATED_CHAIN_ID };
+  assert.equal((await call("GET /api/v1/redundancy", { auth: READ })).body.chains[0].active, "main");
+  const selected = await call("POST /api/v1/redundancy/{chain_id}/override", { auth: admin, params: chain, body: { leg: "backup" } });
+  assert.deepEqual([selected.body.active, selected.body.mode], ["backup", "manual"]);
+  assert.equal((await call("POST /api/v1/redundancy/{chain_id}/override", { auth: admin, params: chain, body: { leg: "both" } })).status, 400);
+  assert.equal((await call("POST /api/v1/redundancy/{chain_id}/release", { auth: admin, params: chain })).body.mode, "automatic");
+  await call("POST /api/v1/redundancy/{chain_id}/unlock", { auth: admin, params: chain });
+  const events = (await call("GET /api/v1/redundancy/{chain_id}/events", { auth: READ, params: chain })).body.events;
+  assert.ok(events.some((event: { kind: string }) => event.kind === "override_released"));
+  for (const name of ["GET /api/v1/redundancy/{chain_id}/events", "POST /api/v1/redundancy/{chain_id}/release"]) {
+    assert.equal((await call(name, { auth: admin })).status, 404, name);
+  }
 
   await call("GET /api/v1/users", { auth: admin });
   await call("PATCH /api/v1/users/{name}", { auth: admin, params: { name: "observer-1" }, body: { role: "observer" } });

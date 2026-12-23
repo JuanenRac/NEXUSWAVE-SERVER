@@ -21,6 +21,7 @@ See `.env.example`. A wrong value stops the server at start.
 | `NEXUSWAVE_MQTT_URL` | empty: no MQTT | [INTEGRATION.md](INTEGRATION.md) |
 | `NEXUSWAVE_SIMULATE_CHAIN` | off | [INTEGRATION.md](INTEGRATION.md) |
 | `NEXUSWAVE_CHAIN_STALE_MS`, `NEXUSWAVE_CHAIN_MAX_SKEW_MS` | 10000, 5000 | [INTEGRATION.md](INTEGRATION.md) |
+| `NEXUSWAVE_REDUNDANCY_CONFIG` | empty: the default switch settings | [REDUNDANCY.md](REDUNDANCY.md) |
 | `NEXUSWAVE_COMMAND_ACK_MS` | 5000 | [ALARMS_AND_COMMANDS.md](ALARMS_AND_COMMANDS.md) |
 | `NEXUSWAVE_UPDATE`, `NEXUSWAVE_UPDATE_SIMULATE`, `NEXUSWAVE_MAINT_SOCKET` | off, off, `/run/nexuswave-maintenance/helper.sock` | [UPDATES.md](UPDATES.md) |
 | `NEXUSWAVE_RESTART` | off | below |

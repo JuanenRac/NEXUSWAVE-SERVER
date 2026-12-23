@@ -2,6 +2,7 @@
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 
 import { connect } from "mqtt";
+import { readFileSync } from "node:fs";
 import { mkdtemp } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
@@ -19,6 +20,8 @@ import { attachEvents } from "./events";
 import { FailureLimiter, RequestLimiter } from "./limiter";
 import { AlarmStore, parseAlarm } from "./monitoring/alarms";
 import { CommandCenter } from "./monitoring/commands";
+import { redundancyConfig } from "./redundancy/controller";
+import { noRedundancy, simulatedRedundancy, TICK_MS } from "./redundancy/source";
 import { NodeRegistry, parseNodes } from "./registry";
 import { DataDir } from "./storage";
 import { Logbook } from "./system/logbook";
@@ -69,6 +72,10 @@ let broadcast = (): void => {};
 // The chain comes from the simulation when that is asked for; otherwise from what the nodes publish over MQTT, and with no broker, empty.
 const chainFeed = new ChainFeed(config.chainStaleMs, config.chainMaxSkewMs);
 const chainSource = config.simulateChain ? simulatedChainFrom(Date.now()) : config.mqttUrl !== null ? chainFeed.source : noChain;
+// The main and backup chain exists only in the simulation: no node reports one yet. Its rules run on their own, asked or not.
+const switching = redundancyConfig(config.redundancyFile === null ? {} : JSON.parse(readFileSync(config.redundancyFile, "utf8")));
+const redundancy = config.simulateChain ? simulatedRedundancy(switching) : noRedundancy();
+if (redundancy.simulated) setInterval(() => void redundancy.tick(), TICK_MS).unref();
 const limiter = new FailureLimiter(config.authMaxFailures, config.authWindowMs);
 // One guard for the routes and the event socket, so that both count the same failed reads.
 const reads = new ReadGuard(
@@ -113,6 +120,7 @@ const server = createServer(createApp(registry, config.ingestToken, () => broadc
   system,
   { alarms, commands },
   new RequestLimiter(config.rateLimitPerMinute),
+  redundancy,
 ));
 broadcast = attachEvents(server, state, config.eventsMaxClients, reads);
 trustProxy(server, config.trustedProxy);
