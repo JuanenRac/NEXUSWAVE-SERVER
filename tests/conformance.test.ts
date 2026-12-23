@@ -68,9 +68,13 @@ type Reply = { status: number; body: any };
 /** Everything a server keeps, shared by the apps of one scenario; each app has its own counts of failed attempts. */
 async function world(t: { after: (work: () => Promise<void>) => void }) {
   const folder = await mkdtemp(join(tmpdir(), "nexuswave-conformance-"));
-  t.after(() => rm(folder, { recursive: true, force: true }));
   const data = await DataDir.open(join(folder, "data"));
   const accounts: Accounts = { users: await Users.open(data), sessions: new Sessions(), audit: new AuditLog(data.file("audit.jsonl")) };
+  // Refusals are written to the audit log without the request waiting for it: the folder goes once that has ended.
+  t.after(async () => {
+    await Promise.all([accounts.audit.flush(), data.flush()]);
+    await rm(folder, { recursive: true, force: true });
+  });
   const { engine, release } = await simulatedEngine(join(folder, "machine"));
   const registry = new NodeRegistry();
   const alarms = new AlarmStore();
