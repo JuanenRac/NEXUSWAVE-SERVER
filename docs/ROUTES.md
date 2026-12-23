@@ -35,6 +35,7 @@
 | POST | `/api/v1/alarms/acknowledge` | administrator, technician or operator |
 | POST | `/api/v1/nodes/{node_id}/commands` | administrator, technician or operator: an order to a node over MQTT; `transmitter.start` needs `confirm` |
 | GET | `/api/v1/commands` | administrator, technician or operator |
+| POST | `/api/v1/nodes/{node_id}/rds` | administrator, technician or operator: the RDS settings of a station, sent to an RDS node over MQTT |
 | GET | `/api/v1/redundancy` | anyone who reaches the server; bearer `NEXUSWAVE_READ_TOKEN` when it is set: the main and backup chains ([REDUNDANCY.md](REDUNDANCY.md)) |
 | GET | `/api/v1/redundancy/{chain_id}/events` | as above: the switching events of one chain (`after`: only those with a higher `sequence`) |
 | POST | `/api/v1/redundancy/{chain_id}/override` | administrator, technician or operator: select the `main` or `backup` leg by hand |

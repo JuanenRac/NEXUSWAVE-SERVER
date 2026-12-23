@@ -25,19 +25,19 @@ GPL-3.0-or-later - see LICENSE
 
 <p align="center">
   <img src="https://img.shields.io/badge/License-GPL--3.0--or--later-0284c7.svg" alt="License">
-  <img src="https://img.shields.io/badge/Version-0.0.2-1d4ed8.svg" alt="Version">
+  <img src="https://img.shields.io/badge/Version-0.0.3-1d4ed8.svg" alt="Version">
   <img src="https://img.shields.io/badge/Maturity-scaffolding-94a3b8.svg" alt="Maturity">
 </p>
 
 ---
 
-**Where it stands:** version 0.0.2. Beyond the skeleton there are the first pieces of the audio chain, optional accounts and updates that are off by default, tried only with automated tests and in simulation; the rest of the features below are planned. Nothing has been tried on real hardware.
+**Where it stands:** version 0.0.3. Beyond the skeleton there are the first pieces of the audio chain, optional accounts and updates that are off by default, tried only with automated tests and in simulation; the rest of the features below are planned. Nothing has been tried on real hardware.
 
 ## Overview
 
 NEXUSWAVE is a modular platform of nodes, subsystems and tools to generate, process, distribute, monitor and control analog FM broadcast. It works with MPX baseband; it does not generate or amplify RF.
 
-The point that exposes the API, keeps the state of the nodes and coordinates clients over HTTP, WebSocket and MQTT. It is not a single point of failure for the broadcast: each node keeps working on its own. Today it has health and information routes, a node registry, message validation, optional accounts and updates that are off by default. It also serves GET /api/v1/chain, the status of the audio chain of each node, fed by what the nodes publish over MQTT or, on request, by simulated nodes; it was not measured on real equipment. With a data folder it keeps the node list across restarts and can have accounts (administrator, technician, operator and observer), sessions, a second factor that is off by default, an audit log and encrypted backup and restore; a read token and a login for reading are optional and off by default in the server; the installer turns the login for reading on. It can update itself and Studio from GitHub releases or from a signed package: both ways are off by default and only for the administrator. None of this has been run on a real machine; see docs/ACCOUNTS.md, docs/UPDATES.md and CHANGELOG.md. It keeps the alarms that nodes and services send, with acknowledgement, and can send orders to a node over MQTT, waiting for ACK or NACK with time limits (switching RF on needs a confirmation); tried with stand-ins only, no node receives orders yet. It also answers the routes of the main and backup chains, on a simulated chain only; an order only selects a leg and never switches RF on.
+The point that exposes the API, keeps the state of the nodes and coordinates clients over HTTP, WebSocket and MQTT. It is not a single point of failure for the broadcast: each node keeps working on its own. Today it has health and information routes, a node registry, message validation, optional accounts and updates that are off by default. It also serves GET /api/v1/chain, the status of the audio chain of each node, fed by what the nodes publish over MQTT or, on request, by simulated nodes; it was not measured on real equipment. With a data folder it keeps the node list across restarts and can have accounts (administrator, technician, operator and observer), sessions, a second factor that is off by default, an audit log and encrypted backup and restore; a read token and a login for reading are optional and off by default in the server; the installer turns the login for reading on. It can update itself and Studio from GitHub releases or from a signed package: both ways are off by default and only for the administrator. None of this has been run on a real machine; see docs/ACCOUNTS.md, docs/UPDATES.md and CHANGELOG.md. It keeps the alarms that nodes and services send, with acknowledgement, and can send orders to a node over MQTT, waiting for ACK or NACK with time limits (switching RF on needs a confirmation); and the RDS settings of a station to an RDS node; tried with stand-ins only, no order has reached a real node. It also answers the routes of the main and backup chains, on a simulated chain only; an order only selects a leg and never switches RF on.
 
 ## Screenshots
 

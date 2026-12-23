@@ -174,6 +174,8 @@ test("every operation of the contract succeeds with an answer of the declared sh
   await call("GET /api/v1/alarms", { auth: admin });
   const order = { name: "identify", arguments: {} };
   await call("POST /api/v1/nodes/{node_id}/commands", { auth: admin, params: { node_id: "mpx-1" }, body: order });
+  const rds = { settings: "nexuswave-rds=1\npi=C201\n" };
+  await call("POST /api/v1/nodes/{node_id}/rds", { auth: admin, params: { node_id: "rds-1" }, body: rds });
   await call("GET /api/v1/commands", { auth: admin });
 
   const chain = { chain_id: SIMULATED_CHAIN_ID };

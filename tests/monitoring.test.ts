@@ -207,3 +207,47 @@ test("without a broker an order is not taken", async () => {
     close();
   }
 });
+
+test("the RDS settings of a station are sent to its node and followed like any order", async () => {
+  const sent: [string, string][] = [];
+  const { call, close } = await serve((topic, payload) => (sent.push([topic, payload]), true));
+  const path = "/api/v1/nodes/rds-1/rds";
+  const settings = "nexuswave-rds=1\npi=C201\nps=NEXUS\n";
+  try {
+    assert.equal((await call("POST", path, { settings }, null)).status, 401);
+    const wrong = [
+      {}, { settings: 1 }, { settings: "" }, { settings: "pi=C201\n" }, { settings: `${settings}ps=\u0000` },
+      { settings: `${settings}${"x".repeat(8192)}` }, { settings, confirm: true }, { settings, timeout_ms: 1 },
+    ];
+    for (const body of wrong) assert.equal((await call("POST", path, body)).status, 400, JSON.stringify(body).slice(0, 60));
+    assert.equal((await call("POST", "/api/v1/nodes/Bad/rds", { settings })).status, 400);
+    // The route of orders does not take this one, so the text is never sent unchecked.
+    assert.equal((await call("POST", "/api/v1/nodes/rds-1/commands", { name: "rds.apply", arguments: { settings } })).status, 400);
+    assert.equal(sent.length, 0);
+
+    const accepted = await call("POST", path, { settings });
+    assert.equal(accepted.status, 202);
+    assert.deepEqual(problems(accepted.body, schema("CommandState"), "command"), []);
+    assert.equal(sent[0][0], commandTopic("rds-1"));
+    const order = JSON.parse(sent[0][1]);
+    assert.deepEqual([order.msg_type, order.destination, order.payload.name], ["node.command", "rds-1", "rds.apply"]);
+    assert.deepEqual(order.payload.arguments, { settings });
+    const answer = message("node.command.result", { reason: "pi_invalid" }, { source: "rds-1", correlation_id: accepted.body.request_id, result: "nack" });
+    assert.equal((await call("POST", "/api/v1/messages", answer, TOKEN)).status, 202);
+    const list = await call("GET", "/api/v1/commands");
+    assert.deepEqual(problems(list.body, schema("CommandList"), "commands"), []);
+    assert.deepEqual([list.body.commands[0].name, list.body.commands[0].status, list.body.commands[0].reason], ["rds.apply", "rejected", "pi_invalid"]);
+  } finally {
+    close();
+  }
+});
+
+test("without a broker the RDS settings are not taken", async () => {
+  const { call, close } = await serve(() => false);
+  try {
+    const answer = await call("POST", "/api/v1/nodes/rds-1/rds", { settings: "nexuswave-rds=1\n" });
+    assert.deepEqual([answer.status, answer.body.error], [503, "no_broker"]);
+  } finally {
+    close();
+  }
+});

@@ -4,9 +4,11 @@
 import { randomUUID } from "node:crypto";
 import { SCHEMA_VERSION, type Envelope } from "../contracts";
 
-/** The only orders there are. Those of RF_ON switch a transmitter on and are sent only with an explicit confirmation. */
+/** The orders of the route of orders. Those of RF_ON switch a transmitter on and are sent only with an explicit confirmation. */
 export const COMMAND_NAMES = ["identify", "restart", "transmitter.start", "transmitter.stop"] as const;
-export type CommandName = (typeof COMMAND_NAMES)[number];
+/** The order of the RDS settings has its own route, which checks the text before it is sent. */
+export const RDS_APPLY = "rds.apply";
+export type CommandName = (typeof COMMAND_NAMES)[number] | typeof RDS_APPLY;
 export const RF_ON: readonly CommandName[] = ["transmitter.start"];
 /** Orders that restart equipment: an operator may not give them. */
 export const TECHNICIAN_ONLY: readonly CommandName[] = ["restart"];

@@ -15,7 +15,7 @@ Payload (`alarm` of NEXUSWAVE-CORE): `code`, `severity` (`info`, `warning`, `cri
 
 ## Orders to nodes
 
-`POST /api/v1/nodes/{node_id}/commands` with `name`, and optionally `arguments`, `timeout_ms` (1000 to 600000, default 30000) and `confirm`. The only names are `identify`, `restart`, `transmitter.start` and `transmitter.stop`. The server never sends an order on its own, and `transmitter.start`, which switches RF on, is refused without `confirm: true`.
+`POST /api/v1/nodes/{node_id}/commands` with `name`, and optionally `arguments`, `timeout_ms` (1000 to 600000, default 30000) and `confirm`. The only names this route takes are `identify`, `restart`, `transmitter.start` and `transmitter.stop`. The server never sends an order on its own, and `transmitter.start`, which switches RF on, is refused without `confirm: true`.
 
 An administrator, a technician or an operator may give orders, except `restart`, which an operator may not (`403 forbidden`, written to the audit log). The administrator token counts as an administrator.
 
@@ -31,5 +31,9 @@ The order is published on `nexuswave/<node_id>/node/command` (QoS 1, not retaine
 With no `ack` or `nack` within `NEXUSWAVE_COMMAND_ACK_MS` (5000), or not finished by `expires_ms`, the status is `timed_out` (`no_answer` or `not_finished`). Later answers are ignored, as are answers of another node. A time out says that the server does not know what happened, not that the node did nothing.
 
 Without a connected broker the answer is `503 no_broker`; with 64 orders waiting, `409 busy`. The last 200 orders are kept in memory only, and each request and acknowledgement is written to the audit log.
+
+### RDS settings
+
+`POST /api/v1/nodes/{node_id}/rds` with `settings`, and optionally `timeout_ms`, for an RDS node. `settings` is the text of the RDS editor of NEXUSWAVE-STUDIO: `key=value` lines that begin with `nexuswave-rds=1`, at most 8192 bytes of UTF-8, with no control character but the line ends. The server checks only that and sends the order `rds.apply` with `arguments.settings`; the order, its states, its time limits, the roles and the audit are those above. The node applies every rule of its own `docs/RDS.md`: it answers `nack` with the codes of the broken rules in `reason`, or `ack` and then `done` once the settings are kept, or `failed` with `not_saved`. The server does not keep the text.
 
 Nothing of this has been tried with a real node or transmitter.

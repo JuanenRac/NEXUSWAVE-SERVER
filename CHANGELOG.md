@@ -2,11 +2,18 @@
 
 ## [Unreleased]
 
+- The limit of requests per client address is now on by default, at 300 a minute. `NEXUSWAVE_RATE_LIMIT_PER_MINUTE` changes it and `0` switches it off; an installation that never set it gets the limit when it is updated. The contract copy was refreshed from NEXUSWAVE-API.
+- The order `restart` of a node is refused to an operator account (`403 forbidden`): only an administrator or a technician restarts equipment. An operator still identifies nodes and starts and stops a transmitter.
+
+- README in eight languages (generated from NEXUSWAVE-DOCS): the RDS settings that travel from the server to the RDS node.
+
+- `POST /api/v1/nodes/{node_id}/rds`: the RDS settings of a station are sent to an RDS node over MQTT as the order `rds.apply`, with the states, roles and audit of the other orders; the node checks every rule. The contract copy was refreshed from NEXUSWAVE-API. Tried with doubles only, not with a real node.
+
+## [0.0.3] - Accounts, alarms, orders, chains and hardening
+
 - Installer (`deploy/install.sh`): it changes something only with `--apply`; every package needs its signature (`.tgz.sig.json`) checked with the key of the machine, so unsigned packages, the releases 0.0.2 among them, are refused; the `current` link is renamed over the old one; a change that does not answer puts the previous version back; `--rollback server|studio` returns to the version that ran before. Tried on a throwaway x86_64 machine of GitHub Actions, not on a compute module.
 
 - The encrypted backup and its restore now include the schedule, override and history of the audio automation, also while automation is off. A backup made before this leaves the automation as it is; automation data that does not follow the rules makes the whole restore refused.
-- The limit of requests per client address is now on by default, at 300 a minute. `NEXUSWAVE_RATE_LIMIT_PER_MINUTE` changes it and `0` switches it off; an installation that never set it gets the limit when it is updated. The contract copy was refreshed from NEXUSWAVE-API.
-- The order `restart` of a node is refused to an operator account (`403 forbidden`): only an administrator or a technician restarts equipment. An operator still identifies nodes and starts and stops a transmitter.
 
 - A stop or restart of the server waits for the writes under way, the audit log included, before the process ends; a last entry could be lost.
 
