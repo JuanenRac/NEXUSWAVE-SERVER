@@ -14,7 +14,7 @@ import { Sessions } from "./accounts/sessions";
 import { Users } from "./accounts/users";
 import { createApp } from "./app";
 import { ChainFeed, connectChainFeed, noChain, simulatedChainFrom } from "./chain";
-import { loadConfig, publicSettings } from "./config";
+import { checkedHost, loadConfig, publicSettings } from "./config";
 import { readEnvelope } from "./contracts";
 import { attachEvents } from "./events";
 import { FailureLimiter, RequestLimiter } from "./limiter";
@@ -38,7 +38,7 @@ const registry = new NodeRegistry();
 const folder = config.dataDir === null ? null : await DataDir.open(config.dataDir);
 const accounts: Accounts = {
   users: folder === null ? null : await Users.open(folder),
-  sessions: new Sessions(config.sessionIdleMs, config.sessionMaxMs),
+  sessions: new Sessions(config.sessionIdleMs, config.sessionMaxMs, undefined, config.sessionsPerAccount),
   audit: new AuditLog(folder?.file("audit.jsonl") ?? null, config.auditMaxBytes),
 };
 if (folder !== null) registry.replace(parseNodes((await folder.read("nodes.json")) ?? []) ?? []);
@@ -81,7 +81,7 @@ const limiter = new FailureLimiter(config.authMaxFailures, config.authWindowMs);
 const reads = new ReadGuard(
   config.readToken,
   new FailureLimiter(config.authMaxFailures, config.authWindowMs),
-  (authorization) => signedIn(accounts, authorization) !== null,
+  (authorization, use) => signedIn(accounts, authorization, use) !== null,
   config.requireLogin,
 );
 let updater: UpdateBackend | null = null;
@@ -121,8 +121,9 @@ const server = createServer(createApp(registry, config.ingestToken, () => broadc
   { alarms, commands },
   new RequestLimiter(config.rateLimitPerMinute),
   redundancy,
+  { headers: config.securityHeaders, ownHost: checkedHost(config) },
 ));
-broadcast = attachEvents(server, state, config.eventsMaxClients, reads);
+broadcast = attachEvents(server, state, config.eventsMaxClients, reads, { recheck: config.eventsRecheck, ownHost: checkedHost(config) });
 trustProxy(server, config.trustedProxy);
 
 if (config.mqttUrl !== null) {

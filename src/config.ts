@@ -35,6 +35,14 @@ export interface Config {
   auditMaxBytes: number;
   /** True: an administrator may restart the server, which the service manager has to start again. */
   restart: boolean;
+  /** Sessions one account may hold at once; 0: no limit of its own. */
+  sessionsPerAccount: number;
+  /** Security headers on the answers of the API. */
+  securityHeaders: boolean;
+  /** `Host` is checked while anyone on this machine reads without a login (see `checkedHost`). */
+  hostCheck: boolean;
+  /** An open event socket is closed when its login stops being valid. */
+  eventsRecheck: boolean;
 }
 
 const LOOPBACK = new Set(["127.0.0.1", "::1", "localhost"]);
@@ -56,6 +64,22 @@ function bounded(env: Record<string, string | undefined>, name: string, fallback
   const value = wholeNumber(env[name] || String(fallback));
   if (!Number.isInteger(value) || value < min || value > max) throw new Error(`${name} is a whole number from ${min} to ${max}`);
   return value;
+}
+
+/** A protection that is on unless it is set to 0. */
+function protection(env: Record<string, string | undefined>, name: string): boolean {
+  const value = env[name] || "1";
+  if (value !== "0" && value !== "1") throw new Error(`${name} is 1 (on) or 0 (off)`);
+  return value === "1";
+}
+
+/**
+ * The host name to check `Host` against, or null. Only when reading is open on loopback: with a login a foreign page has
+ * nothing to send, and behind a proxy or beyond this machine the names that reach the server are not known here.
+ */
+export function checkedHost(config: Config): string | null {
+  const open = config.readToken === null && !config.requireLogin && config.trustedProxy === null;
+  return config.hostCheck && open && LOOPBACK.has(config.host) ? config.host : null;
 }
 
 export function loadConfig(env: Record<string, string | undefined>): Config {
@@ -113,6 +137,10 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     sessionMaxMs: bounded(env, "NEXUSWAVE_SESSION_MAX_MINUTES", 720, 1, 10_080) * 60_000,
     auditMaxBytes: bounded(env, "NEXUSWAVE_AUDIT_MAX_BYTES", 5_000_000, 10_000, 100_000_000),
     restart: env.NEXUSWAVE_RESTART === "1",
+    sessionsPerAccount: bounded(env, "NEXUSWAVE_SESSIONS_PER_ACCOUNT", 16, 0, 256),
+    securityHeaders: protection(env, "NEXUSWAVE_SECURITY_HEADERS"),
+    hostCheck: protection(env, "NEXUSWAVE_HOST_CHECK"),
+    eventsRecheck: protection(env, "NEXUSWAVE_EVENTS_RECHECK"),
   };
 }
 
@@ -137,5 +165,9 @@ export function publicSettings(config: Config): Record<string, string | number |
     auth_max_failures: config.authMaxFailures,
     auth_window_ms: config.authWindowMs,
     rate_limit_per_minute: config.rateLimitPerMinute,
+    sessions_per_account: config.sessionsPerAccount,
+    security_headers: config.securityHeaders,
+    host_check: config.hostCheck,
+    events_recheck: config.eventsRecheck,
   };
 }

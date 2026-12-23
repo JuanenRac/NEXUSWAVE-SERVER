@@ -25,6 +25,8 @@ See `.env.example`. A wrong value stops the server at start.
 | `NEXUSWAVE_COMMAND_ACK_MS` | 5000 | [ALARMS_AND_COMMANDS.md](ALARMS_AND_COMMANDS.md) |
 | `NEXUSWAVE_UPDATE`, `NEXUSWAVE_UPDATE_SIMULATE`, `NEXUSWAVE_MAINT_SOCKET` | off, off, `/run/nexuswave-maintenance/helper.sock` | [UPDATES.md](UPDATES.md) |
 | `NEXUSWAVE_RESTART` | off | below |
+| `NEXUSWAVE_SESSIONS_PER_ACCOUNT` | 16 | below |
+| `NEXUSWAVE_SECURITY_HEADERS`, `NEXUSWAVE_HOST_CHECK`, `NEXUSWAVE_EVENTS_RECHECK` | on | below |
 
 The settings of the update helper are in [UPDATES.md](UPDATES.md) and those of the HTTPS front below.
 
@@ -63,6 +65,18 @@ Used by an installation ([DEPLOY.md](DEPLOY.md)); `dist/web.mjs` serves Studio a
 
 `NEXUSWAVE_TRUSTED_PROXY` is a setting of the server, empty by default: the loopback address of a proxy of the same machine. A connection from that address, and no other, may name the client in `x-real-ip`, which the limit of failed attempts and the audit log then use. The HTTPS front sends it; an installation sets both to `127.0.0.2`.
 
+## Protections
+
+On by default; `0` switches one off.
+
+| Setting | What it does |
+|---|---|
+| `NEXUSWAVE_SECURITY_HEADERS` | every answer of the API carries `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, a `Content-Security-Policy` that loads nothing and `Cache-Control: no-store` |
+| `NEXUSWAVE_HOST_CHECK` | while reading is open on loopback (no read token, no required login, no trusted proxy), a request whose `Host` is a name other than `localhost` or `NEXUSWAVE_HOST` gets `421` `wrong_host`, so that a page of another site cannot read by pointing its name at this machine. Addresses are always accepted and `/healthz` is not checked. A proxy of this machine that passes on a public name needs `NEXUSWAVE_TRUSTED_PROXY`, a read login or this setting at `0` |
+| `NEXUSWAVE_EVENTS_RECHECK` | before the event socket sends, the login of each client is looked at again; a socket whose session ended, expired or whose account was removed is closed. A listening socket does not keep its session alive |
+
+`NEXUSWAVE_SESSIONS_PER_ACCOUNT` (16, `0`: no limit of its own) is how many sessions one account holds at once; the next sign in ends its oldest one. The server holds 256 in all.
+
 ## Failed attempts
 
-The message route counts the failed tokens of each client address. At `NEXUSWAVE_AUTH_MAX_FAILURES` (10) within `NEXUSWAVE_AUTH_WINDOW_MS` (60000) that address gets `429` until the window ends, with a right token too; `0` switches the limit off. Clients behind one proxy or one address translator share the count. The count is kept in memory.
+The message route counts the failed tokens of each client address; the administration routes (sign in, accounts, updates, system, alarms, orders and chains) share one count of their own, and the reads another. At `NEXUSWAVE_AUTH_MAX_FAILURES` (10) within `NEXUSWAVE_AUTH_WINDOW_MS` (60000) that address gets `429` until the window ends, with a right token too; `0` switches the limit off. Clients behind one proxy or one address translator share the count. The count is kept in memory.
