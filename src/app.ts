@@ -2,7 +2,7 @@
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 
 import express, { type Express, type NextFunction, type Request, type Response } from "express";
-import { clientAddress, ReadGuard, sameText } from "./access";
+import { API_HEADERS, clientAddress, hostAllowed, ReadGuard, sameText } from "./access";
 import { AuditLog } from "./accounts/audit";
 import type { Accounts } from "./accounts/guard";
 import { registerAccountRoutes } from "./accounts/routes";
@@ -30,6 +30,13 @@ const noSystem = (): SystemOptions => ({
   restart: null,
 });
 
+export interface Protection {
+  /** The security headers of every answer. */
+  headers?: boolean;
+  /** The configured host name: requests whose `Host` names another site are refused. Null: not checked. */
+  ownHost?: string | null;
+}
+
 export function createApp(
   registry: NodeRegistry,
   ingestToken: string | null,
@@ -45,9 +52,16 @@ export function createApp(
   monitoring: { alarms: AlarmStore; commands: CommandCenter } = { alarms: new AlarmStore(), commands: new CommandCenter(() => false) },
   requests: RequestLimiter = new RequestLimiter(),
   redundancy: Redundancy = noRedundancy(),
+  { headers = true, ownHost = null }: Protection = {},
 ): Express {
   const app = express();
   app.disable("x-powered-by");
+  if (headers) {
+    app.use((_request, response, next) => {
+      response.set(API_HEADERS);
+      next();
+    });
+  }
   // The liveness route is the only read that never asks for the token.
   const readable = (request: Request, response: Response, next: NextFunction): void => {
     const verdict = reads.check(request.headers.authorization, clientAddress(request));
@@ -68,6 +82,12 @@ export function createApp(
     if (waitMs === 0) return next();
     response.set("retry-after", String(Math.ceil(waitMs / 1000))).status(429).json({ error: "rate_limited" });
   });
+  if (ownHost !== null) {
+    app.use((request, response, next) => {
+      if (hostAllowed(request.headers.host, ownHost)) return next();
+      response.status(421).json({ error: "wrong_host" });
+    });
+  }
   app.get("/api/v1/info", readable, (_request, response) => {
     response.json({ name: packageInfo.name, version: packageInfo.version });
   });
@@ -109,7 +129,9 @@ export function createApp(
     response.status(202).json({ accepted: message.msg_id });
   });
   const adminToken = updates?.adminToken ?? null;
-  registerUpdateRoutes(app, { adminToken: null, backend: null, ...updates, accounts });
+  // One count of wrong administration credentials for all these routes, with the settings of the server.
+  const admins = updates?.limiter ?? new FailureLimiter();
+  registerUpdateRoutes(app, { adminToken: null, backend: null, ...updates, accounts, limiter: admins });
   registerAccountRoutes(app, {
     accounts,
     adminToken,
@@ -118,11 +140,11 @@ export function createApp(
       onRestore();
       onChange();
     },
-    limiter: new FailureLimiter(),
+    limiter: admins,
   });
-  registerSystemRoutes(app, system, accounts, adminToken, registry);
-  registerMonitoringRoutes(app, { ...monitoring, accounts, adminToken, readable });
-  registerRedundancyRoutes(app, { redundancy, accounts, adminToken, readable });
+  registerSystemRoutes(app, system, accounts, adminToken, registry, admins);
+  registerMonitoringRoutes(app, { ...monitoring, accounts, adminToken, readable, limiter: admins });
+  registerRedundancyRoutes(app, { redundancy, accounts, adminToken, readable, limiter: admins });
   // The errors of the body parser, with the typed codes of the contract; no error answers with a stack trace.
   app.use((error: { type?: string; status?: number }, _request: Request, response: Response, next: NextFunction) => {
     if (error.type === "entity.too.large") {

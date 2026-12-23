@@ -13,11 +13,12 @@ export interface RedundancyRouteOptions {
   accounts: Accounts;
   adminToken: string | null;
   readable: RequestHandler;
+  limiter?: FailureLimiter;
 }
 
 export function registerRedundancyRoutes(app: Express, options: RedundancyRouteOptions): void {
   const { redundancy, accounts, adminToken, readable } = options;
-  const operators = allow(accounts, adminToken, new FailureLimiter(), "admin", "technician", "operator");
+  const operators = allow(accounts, adminToken, options.limiter ?? new FailureLimiter(), "admin", "technician", "operator");
   const small = express.json({ limit: 4096 });
   const missing = (response: Response): void => void response.status(404).json({ error: "not_found" });
 

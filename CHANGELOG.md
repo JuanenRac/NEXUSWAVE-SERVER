@@ -11,6 +11,13 @@
 
 ### Security
 
+- Wrong administration credentials are counted in one table with the settings of `NEXUSWAVE_AUTH_MAX_FAILURES` and `NEXUSWAVE_AUTH_WINDOW_MS`: sign in, accounts, system, alarm, order and chain routes used the built in values and each counted apart.
+- An open event socket is closed when its login stops being valid (sign out, removed account, changed password, expiry, restore), and listening does not keep a session alive (`NEXUSWAVE_EVENTS_RECHECK`, on).
+- One account holds at most `NEXUSWAVE_SESSIONS_PER_ACCOUNT` sessions (16), so that signing in over and over no longer ends the sessions of others; expired sessions are dropped first.
+- Security headers on every answer of the API (`NEXUSWAVE_SECURITY_HEADERS`, on).
+- While reading is open on loopback, a `Host` that names another site is refused with `421` (`NEXUSWAVE_HOST_CHECK`, on).
+- Seeded tests feed random and damaged input to the parsers and to every route.
+
 - The HTTPS front checks that a requested file is below the folder of Studio before it looks at it; the release signing tool no longer builds a regular expression from its arguments, and the test of the front verifies its throwaway certificate (code scanning alerts).
 
 ### Changed

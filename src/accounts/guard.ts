@@ -25,9 +25,9 @@ export interface Accounts {
 export const noAccounts = (accounts: Accounts): boolean => accounts.users === null || accounts.users.admins() === 0;
 
 /** The account of the bearer session of a request, or null. */
-export function signedIn(accounts: Accounts, authorization: string | undefined): User | null {
+export function signedIn(accounts: Accounts, authorization: string | undefined, use = true): User | null {
   const token = bearer(authorization);
-  const name = token === null ? null : accounts.sessions.who(token);
+  const name = token === null ? null : accounts.sessions.who(token, use);
   return name === null ? null : (accounts.users?.get(name) ?? null);
 }
 
