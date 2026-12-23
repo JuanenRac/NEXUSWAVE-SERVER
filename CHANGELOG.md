@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Documentation of architecture, security and tests, a table of every setting of the server, and a correction: the node list survives a restart when there is a data folder. A test keeps the documented settings in step with the code.
+
 ### Security
 
 - The HTTPS front checks that a requested file is below the folder of Studio before it looks at it; the release signing tool no longer builds a regular expression from its arguments, and the test of the front verifies its throwaway certificate (code scanning alerts).

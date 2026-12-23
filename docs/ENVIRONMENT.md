@@ -1,6 +1,31 @@
 # Environment
 
-See `.env.example`. The server listens on loopback unless told otherwise, and then needs `NEXUSWAVE_READ_TOKEN` or, to leave reading open to anyone who reaches it, `NEXUSWAVE_ALLOW_OPEN_READ=1`.
+See `.env.example`. A wrong value stops the server at start.
+
+| Setting | Default | Where it is explained |
+|---|---|---|
+| `NEXUSWAVE_HOST`, `NEXUSWAVE_PORT` | `127.0.0.1`, `18190` | below |
+| `NEXUSWAVE_ALLOW_OPEN_READ` | off | below |
+| `NEXUSWAVE_INGEST_TOKEN` | empty: no HTTP messages | [ROUTES.md](ROUTES.md) |
+| `NEXUSWAVE_READ_TOKEN` | empty | below |
+| `NEXUSWAVE_ADMIN_TOKEN` | empty | [ACCOUNTS.md](ACCOUNTS.md), [UPDATES.md](UPDATES.md) |
+| `NEXUSWAVE_DATA_DIR` | empty | [ACCOUNTS.md](ACCOUNTS.md) |
+| `NEXUSWAVE_REQUIRE_LOGIN` | off | [ACCOUNTS.md](ACCOUNTS.md) |
+| `NEXUSWAVE_SAVE_INTERVAL_MS` | 30000 | [ACCOUNTS.md](ACCOUNTS.md) |
+| `NEXUSWAVE_SESSION_IDLE_MINUTES`, `NEXUSWAVE_SESSION_MAX_MINUTES` | 30, 720 | [ACCOUNTS.md](ACCOUNTS.md) |
+| `NEXUSWAVE_AUDIT_MAX_BYTES` | 5000000 | the audit log is rotated at this size, one old file is kept |
+| `NEXUSWAVE_AUTH_MAX_FAILURES`, `NEXUSWAVE_AUTH_WINDOW_MS` | 10, 60000 | below |
+| `NEXUSWAVE_EVENTS_MAX_CLIENTS` | 64 | [ROUTES.md](ROUTES.md) |
+| `NEXUSWAVE_TRUSTED_PROXY` | empty | below |
+| `NEXUSWAVE_MQTT_URL` | empty: no MQTT | [INTEGRATION.md](INTEGRATION.md) |
+| `NEXUSWAVE_SIMULATE_CHAIN` | off | [INTEGRATION.md](INTEGRATION.md) |
+| `NEXUSWAVE_CHAIN_STALE_MS`, `NEXUSWAVE_CHAIN_MAX_SKEW_MS` | 10000, 5000 | [INTEGRATION.md](INTEGRATION.md) |
+| `NEXUSWAVE_UPDATE`, `NEXUSWAVE_UPDATE_SIMULATE`, `NEXUSWAVE_MAINT_SOCKET` | off, off, `/run/nexuswave-maintenance/helper.sock` | [UPDATES.md](UPDATES.md) |
+| `NEXUSWAVE_RESTART` | off | below |
+
+The settings of the update helper are in [UPDATES.md](UPDATES.md) and those of the HTTPS front below.
+
+The server listens on loopback unless told otherwise, and then needs `NEXUSWAVE_READ_TOKEN` or, to leave reading open to anyone who reaches it, `NEXUSWAVE_ALLOW_OPEN_READ=1`.
 
 ## Read login
 
