@@ -14,6 +14,8 @@ export interface Config {
   maintSocket: string;
   mqttUrl: string | null;
   simulateChain: boolean;
+  /** How long a node has to answer an order with ACK or NACK. */
+  commandAckMs: number;
   chainStaleMs: number;
   chainMaxSkewMs: number;
   authMaxFailures: number;
@@ -94,6 +96,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     simulateChain: env.NEXUSWAVE_SIMULATE_CHAIN === "1",
     chainStaleMs,
     chainMaxSkewMs: bounded(env, "NEXUSWAVE_CHAIN_MAX_SKEW_MS", 5000, 0, 3_600_000),
+    commandAckMs: bounded(env, "NEXUSWAVE_COMMAND_ACK_MS", 5000, 500, 60_000),
     authMaxFailures: bounded(env, "NEXUSWAVE_AUTH_MAX_FAILURES", 10, 0, 1000),
     authWindowMs: bounded(env, "NEXUSWAVE_AUTH_WINDOW_MS", 60_000, 1000, 3_600_000),
     eventsMaxClients: bounded(env, "NEXUSWAVE_EVENTS_MAX_CLIENTS", 64, 1, 1024),
@@ -124,6 +127,7 @@ export function publicSettings(config: Config): Record<string, string | number |
     restart: config.restart,
     events_max_clients: config.eventsMaxClients,
     chain_stale_ms: config.chainStaleMs,
+    command_ack_ms: config.commandAckMs,
     auth_max_failures: config.authMaxFailures,
     auth_window_ms: config.authWindowMs,
   };

@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Alarms: the server keeps the `node.alarm.event` messages (active list and history, in the data folder), answers `GET /api/v1/alarms` and takes acknowledgements (`POST /api/v1/alarms/acknowledge`). A message of that kind with a payload that is not an alarm is now refused.
+- Orders to nodes (`POST /api/v1/nodes/{node_id}/commands`, `GET /api/v1/commands`) over MQTT with ACK, NACK, done, failed and time limits (`NEXUSWAVE_COMMAND_ACK_MS`); switching RF on needs a confirmation. `docs/ALARMS_AND_COMMANDS.md`. Tried with doubles only, not with a real node.
 - Documentation of architecture, security and tests, a table of every setting of the server, and a correction: the node list survives a restart when there is a data folder. A test keeps the documented settings in step with the code.
 
 ### Security

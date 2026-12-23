@@ -17,6 +17,8 @@ import { loadConfig, publicSettings } from "./config";
 import { readEnvelope } from "./contracts";
 import { attachEvents } from "./events";
 import { FailureLimiter } from "./limiter";
+import { AlarmStore, parseAlarm } from "./monitoring/alarms";
+import { CommandCenter } from "./monitoring/commands";
 import { NodeRegistry, parseNodes } from "./registry";
 import { DataDir } from "./storage";
 import { Logbook } from "./system/logbook";
@@ -37,13 +39,24 @@ const accounts: Accounts = {
   audit: new AuditLog(folder?.file("audit.jsonl") ?? null, config.auditMaxBytes),
 };
 if (folder !== null) registry.replace(parseNodes((await folder.read("nodes.json")) ?? []) ?? []);
+const alarms = new AlarmStore();
+if (folder !== null) alarms.restore(await folder.read("alarms.json"));
 let written = JSON.stringify(registry.snapshot());
+let writtenAlarms = JSON.stringify(alarms.list());
 const save = async (): Promise<void> => {
+  if (folder === null) return;
   const nodes = registry.snapshot();
   const text = JSON.stringify(nodes);
-  if (folder === null || text === written) return;
-  await folder.write("nodes.json", nodes);
-  written = text;
+  if (text !== written) {
+    await folder.write("nodes.json", nodes);
+    written = text;
+  }
+  const state = alarms.list();
+  const alarmText = JSON.stringify(state);
+  if (alarmText !== writtenAlarms) {
+    await folder.write("alarms.json", state);
+    writtenAlarms = alarmText;
+  }
 };
 if (folder !== null) {
   setInterval(() => void save().catch((error: unknown) => console.error(error)), config.saveIntervalMs).unref();
@@ -77,6 +90,12 @@ const restart = (): void => {
     .finally(() => process.exit(RESTART_EXIT));
 };
 let mqttUp = false;
+let broker: ReturnType<typeof connect> | null = null;
+const commands = new CommandCenter((topic, payload) => {
+  if (broker === null || !mqttUp) return false;
+  broker.publish(topic, payload, { qos: 1 });
+  return true;
+}, config.commandAckMs);
 const system = {
   dataDir: config.dataDir,
   logbook,
@@ -92,15 +111,16 @@ const system = {
 const server = createServer(createApp(registry, config.ingestToken, () => broadcast(), chainSource, limiter, reads, updates, accounts, () =>
   void save().catch((error: unknown) => console.error(error)),
   system,
+  { alarms, commands },
 ));
 broadcast = attachEvents(server, state, config.eventsMaxClients, reads);
 trustProxy(server, config.trustedProxy);
 
 if (config.mqttUrl !== null) {
-  const broker = connect(config.mqttUrl);
+  broker = connect(config.mqttUrl);
   broker.on("connect", () => {
     mqttUp = true;
-    broker.subscribe("nexuswave/+/#");
+    broker?.subscribe("nexuswave/+/#");
   });
   broker.on("close", () => (mqttUp = false));
   broker.on("error", (error) => console.error("MQTT:", error.message));
@@ -109,7 +129,14 @@ if (config.mqttUrl !== null) {
     // The status of the chain is not an envelope: the feed takes it and the registry does not see it.
     if (chainFeed.accepts(topic)) return;
     const message = readEnvelope(data);
-    if (message !== null && registry.record(message, Date.now())) broadcast();
+    // An order is what this server sends; the broker hands it back.
+    if (message === null || message.msg_type === "node.command") return;
+    const alarm = message.msg_type === "node.alarm.event" ? parseAlarm(message) : null;
+    if (message.msg_type === "node.alarm.event" && alarm === null) return;
+    if (!registry.record(message, Date.now())) return;
+    if (alarm !== null) alarms.apply(alarm, Date.now());
+    commands.reply(message, Date.now());
+    broadcast();
   });
 }
 

@@ -1,0 +1,33 @@
+# Alarms and orders
+
+## Alarms
+
+The server keeps the alarms that arrive as `node.alarm.event` messages, over `POST /api/v1/messages` or over MQTT (`nexuswave/<sender>/node/alarm/event`). No other path feeds them. NEXUSWAVE-MONITORING is the usual sender.
+
+Payload (`alarm` of NEXUSWAVE-CORE): `code`, `severity` (`info`, `warning`, `critical`), `active`, optional `message` (up to 256 characters) and optional `node_id`, the node the alarm is about when the sender is not that node. A payload that is not this is refused (`400 rejected` over HTTP, ignored over MQTT).
+
+- An alarm is identified by node and code. Sending it again changes nothing; another severity is a new entry in the history and needs a new acknowledgement.
+- `active: false` clears it.
+- Acknowledging does not clear: the alarm stays active until its sender clears it.
+- At most 1024 active alarms and 500 history entries. With a data folder they are written to `alarms.json` with the node list; the backup does not include them.
+
+`GET /api/v1/alarms` answers `active` (worst first) and `history` (newest first).
+
+## Orders to nodes
+
+`POST /api/v1/nodes/{node_id}/commands` with `name`, and optionally `arguments`, `timeout_ms` (1000 to 600000, default 30000) and `confirm`. The only names are `identify`, `restart`, `transmitter.start` and `transmitter.stop`. The server never sends an order on its own, and `transmitter.start`, which switches RF on, is refused without `confirm: true`.
+
+The order is published on `nexuswave/<node_id>/node/command` (QoS 1, not retained) as a `node.command` message whose `msg_id` and `request_id` are the same. The node answers on `nexuswave/<node_id>/node/command/result` with a `node.command.result` message, `correlation_id` = `request_id`, and `result`:
+
+| result | status of the order |
+|---|---|
+| `ack` | `acknowledged`: accepted, the work goes on |
+| `nack` | `rejected`, with the `reason` of the payload |
+| `done` | `done` |
+| `failed` | `failed`, with the `reason` |
+
+With no `ack` or `nack` within `NEXUSWAVE_COMMAND_ACK_MS` (5000), or not finished by `expires_ms`, the status is `timed_out` (`no_answer` or `not_finished`). Later answers are ignored, as are answers of another node. A time out says that the server does not know what happened, not that the node did nothing.
+
+Without a connected broker the answer is `503 no_broker`; with 64 orders waiting, `409 busy`. The last 200 orders are kept in memory only, and each request and acknowledgement is written to the audit log.
+
+Nothing of this has been tried with a real node or transmitter.
