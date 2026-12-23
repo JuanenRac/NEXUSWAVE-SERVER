@@ -24,6 +24,7 @@
 
 ### Changed
 
+- README in eight languages brought up to date with what is on `main`, generated from NEXUSWAVE-DOCS. The server picture is taken again from the running server.
 - The installer refuses, for `--https-port` and `--api-port`, the ports of other software of the same machine (HYDRA-UMC, A.R.M.O.R., SYNWAVE, broker), also while that software is stopped.
 
 
