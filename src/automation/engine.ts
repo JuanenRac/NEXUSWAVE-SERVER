@@ -87,6 +87,19 @@ export class Automation {
     this.sequence = this.log.at(-1)?.sequence ?? 0;
   }
 
+  /** Puts kept data in place while running; the history numbers go on from the higher of both. */
+  replace(saved: Saved): void {
+    const highest = this.sequence;
+    this.restore(saved);
+    this.sequence = Math.max(highest, this.sequence);
+    this.watched = null;
+    this.silentSince = null;
+    this.goodSince = null;
+    this.fallback = false;
+    this.last = null;
+    this.version += 1;
+  }
+
   snapshot(): Saved {
     return { schedule: this.schedule, override: this.override, events: this.log };
   }

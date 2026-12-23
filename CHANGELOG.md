@@ -4,6 +4,7 @@
 
 ## [0.0.3] - Accounts, alarms, orders, chains and hardening
 
+- The encrypted backup and its restore now include the schedule, override and history of the audio automation, also while automation is off. A backup made before this leaves the automation as it is; automation data that does not follow the rules makes the whole restore refused.
 - A stop or restart of the server waits for the writes under way, the audit log included, before the process ends; a last entry could be lost.
 
 - Audio automation under `/api/v1/automation`, on simulated levels only (`NEXUSWAVE_SIMULATE_AUTOMATION=1`, off by default): timed changes of source and profile with weekly and dated entries in a chosen time zone, silence fallback, manual override with an optional duration and a history, kept in the data folder. It only selects: no order goes to a node and RF is never switched on. The contract copy was refreshed from NEXUSWAVE-API. Nothing of this has been tried with equipment (`docs/AUTOMATION.md`).

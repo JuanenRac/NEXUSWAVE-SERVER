@@ -12,6 +12,7 @@ import { AuditLog } from "./accounts/audit";
 import { signedIn, type Accounts } from "./accounts/guard";
 import { Sessions } from "./accounts/sessions";
 import { Users } from "./accounts/users";
+import { automationBackup } from "./automation/backup";
 import { simulatedAutomation } from "./automation/engine";
 import { createApp } from "./app";
 import { ChainFeed, connectChainFeed, noChain, simulatedChainFrom } from "./chain";
@@ -144,7 +145,11 @@ const server = createServer(createApp(registry, config.ingestToken, () => broadc
   new RequestLimiter(config.rateLimitPerMinute),
   redundancy,
   { headers: config.securityHeaders, ownHost: checkedHost(config) },
-  { engine: automation, save: () => void saveAutomation().catch((error: unknown) => console.error(error)) },
+  {
+    engine: automation,
+    save: () => void saveAutomation().catch((error: unknown) => console.error(error)),
+    backup: folder === null ? undefined : automationBackup(automation, folder),
+  },
 ));
 broadcast = attachEvents(server, state, config.eventsMaxClients, reads, { recheck: config.eventsRecheck, ownHost: checkedHost(config) });
 trustProxy(server, config.trustedProxy);

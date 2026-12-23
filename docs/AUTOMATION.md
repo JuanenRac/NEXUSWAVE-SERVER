@@ -34,7 +34,7 @@ One JSON document, read with `GET /api/v1/automation/schedule` and replaced whol
 
 ## Keeping it
 
-With a data folder the schedule, the override and the history are kept in `automation.json` and come back after a restart. The encrypted backup of the server does not include this file: copy it with the data folder.
+With a data folder the schedule, the override and the history are kept in `automation.json` and come back after a restart. The encrypted backup of the server carries what is in this file, also while automation is off, and a restore puts it back (`docs/ACCOUNTS.md`).
 
 ## Simulation
 
