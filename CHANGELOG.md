@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- New check in GitHub Actions (arm64 container, not the board): an installation of the latest published release with accounts and a schedule is upgraded to this code, taken back and restored from a backup.
 - CodeQL workflow: newer pinned version of the CodeQL action.
 - Deployment guide: the example access list of the broker is now run against a real broker by NEXUSWAVE-TEST; it says how the RDS node signs in.
 - README (eight languages): the quick facts give the number of automated tests. The list of repositories includes NEXUSWAVE-IOS.
