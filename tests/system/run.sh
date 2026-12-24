@@ -70,9 +70,9 @@ closed_studio() {
 
 part install
 part monitoring
-part web
 part backup
 part versions
+part web
 part updates
 
 step "firewall: off until asked for, never SSH"
