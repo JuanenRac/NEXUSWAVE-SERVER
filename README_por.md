@@ -31,7 +31,7 @@ GPL-3.0-or-later - see LICENSE
 
 ---
 
-**Ponto da situação:** versão 0.0.3. Além do esqueleto há as primeiras peças da cadeia de áudio, contas opcionais e atualizações desligadas por predefinição, experimentadas apenas com testes automáticos e em simulação; as restantes funções abaixo estão previstas. Nada foi experimentado em hardware real.
+**Ponto da situação:** versão 0.0.3. Por agora há as primeiras peças da cadeia de áudio, contas opcionais e atualizações desligadas por predefinição, experimentadas apenas com testes automáticos e em simulação; as restantes funções abaixo estão previstas. Nada foi experimentado em hardware real.
 
 | | |
 |---|---|
