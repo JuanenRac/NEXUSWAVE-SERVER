@@ -292,11 +292,12 @@ def monitoring_web_on() -> None:
     """Installs or renews the web page. The port is asked for before anything is written."""
     if not running("monitoring") or not (UNITS / MONITORING_UNIT).is_file():
         raise Stop("NEXUSWAVE-MONITORING is not installed here (it needs a signed release): its web page cannot be turned on")
+    host = setting("web.env", "NEXUSWAVE_WEB_HOST", "127.0.0.1")
     if not MONITORING_DROP_IN.is_file():
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
             probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             try:
-                probe.bind(("0.0.0.0", MONITORING_PORT))
+                probe.bind((host, MONITORING_PORT))  # the address the page will listen on, no other
             except OSError as error:
                 raise Stop(f"port {MONITORING_PORT} is not free ({error.strerror})") from error
     os.umask(0o022)
@@ -307,7 +308,7 @@ def monitoring_web_on() -> None:
         with open(os.open(keys, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="utf-8") as handle:
             handle.write(f"{MONITORING_KEY}={os.urandom(12).hex()}\n")
     credentials = f"/run/credentials/{MONITORING_UNIT}"
-    settings = {"enabled": True, "host": setting("web.env", "NEXUSWAVE_WEB_HOST", "127.0.0.1"), "port": MONITORING_PORT,
+    settings = {"enabled": True, "host": host, "port": MONITORING_PORT,
                 "cert_file": f"{credentials}/tls.crt", "key_file": f"{credentials}/tls.key", "allow_plaintext": False}
     (MONITORING_WEB / "web.json").write_text(json.dumps(settings, indent=2) + "\n", encoding="utf-8")
     folder = MONITORING_WEB.as_posix()
