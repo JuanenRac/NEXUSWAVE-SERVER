@@ -25,23 +25,23 @@ GPL-3.0-or-later - see LICENSE
 
 <p align="center">
   <img src="https://img.shields.io/badge/License-GPL--3.0--or--later-0284c7.svg" alt="License">
-  <img src="https://img.shields.io/badge/Version-0.0.4-1d4ed8.svg" alt="Version">
+  <img src="https://img.shields.io/badge/Version-0.0.5-1d4ed8.svg" alt="Version">
   <img src="https://img.shields.io/badge/Maturity-scaffolding-94a3b8.svg" alt="Maturity">
 </p>
 
 ---
 
-**Ponto da situação:** versão 0.0.4. Por agora há as primeiras peças da cadeia de áudio, contas opcionais e atualizações desligadas por predefinição, experimentadas apenas com testes automáticos e em simulação; as restantes funções abaixo estão previstas. Nada foi experimentado em hardware real.
+**Ponto da situação:** versão 0.0.5. Por agora há as primeiras peças da cadeia de áudio, contas opcionais e atualizações desligadas por predefinição, experimentadas apenas com testes automáticos e em simulação; as restantes funções abaixo estão previstas. Nada foi experimentado em hardware real.
 
 | | |
 |---|---|
-| Testes | 200 (`node --test`) |
+| Testes | 210 (`node --test`) |
 
 ## Resumo
 
 O NEXUSWAVE é uma plataforma modular de nós, subsistemas e ferramentas para gerar, processar, distribuir, supervisionar e controlar a radiodifusão FM analógica. Trabalha com MPX em banda base; não gera nem amplifica RF.
 
-O ponto que expõe a API, guarda o estado dos nós e coordena clientes por HTTP, WebSocket e MQTT. Não é um ponto único de falha da emissão: cada nó continua a funcionar sozinho. Hoje tem rotas de saúde e informação, um registo de nós, validação de mensagens, contas opcionais e atualizações desligadas por predefinição. Serve também GET /api/v1/chain, o estado da cadeia de áudio de cada nó, alimentado pelo que os nós publicam por MQTT ou, a pedido, por nós simulados; não foi medido em equipamento real. Com uma pasta de dados conserva a lista de nós entre reinícios e pode ter contas (administrador, técnico, operador e observador), sessões, um segundo fator desligado por predefinição, um registo de auditoria e cópia e reposição cifradas; o token de leitura e o início de sessão para ler são opcionais e estão desligados por predefinição no servidor; o instalador liga o início de sessão para ler. Pode atualizar-se a si próprio e ao Studio a partir das releases do GitHub ou de um pacote assinado: as duas vias estão desligadas por predefinição e são só para o administrador. Nada disto foi executado numa máquina real; ver docs/ACCOUNTS.md, docs/UPDATES.md e CHANGELOG.md. Guarda os alarmes enviados por nós e serviços, com confirmação, e pode enviar ordens a um nó por MQTT, aguardando ACK ou NACK dentro de prazos (ligar a RF exige confirmação); e as definições RDS de uma estação a um nó RDS; experimentado apenas com dobles, nenhuma ordem chegou a um nó real. Responde também às rotas das cadeias principal e de reserva, apenas sobre uma cadeia simulada; uma ordem só escolhe um ramo e nunca liga a RF.
+O ponto que expõe a API, guarda o estado dos nós e coordena clientes por HTTP, WebSocket e MQTT. Não é um ponto único de falha da emissão: cada nó continua a funcionar sozinho. Hoje tem rotas de saúde e informação, um registo de nós, validação de mensagens, contas opcionais e atualizações desligadas por predefinição. Serve também GET /api/v1/chain, o estado da cadeia de áudio de cada nó, alimentado pelo que os nós publicam por MQTT ou, a pedido, por nós simulados; não foi medido em equipamento real. Com uma pasta de dados conserva a lista de nós entre reinícios e pode ter contas (administrador, técnico, operador e observador), sessões, um segundo fator desligado por predefinição, um registo de auditoria e cópia e reposição cifradas; o token de leitura e o início de sessão para ler são opcionais e estão desligados por predefinição no servidor; o instalador liga o início de sessão para ler. Pode atualizar-se a si próprio e ao Studio a partir das releases do GitHub ou de um pacote assinado: as duas vias estão desligadas por predefinição e são só para o administrador. Nada disto foi executado numa máquina real; ver docs/ACCOUNTS.md, docs/UPDATES.md e CHANGELOG.md. Guarda os alarmes enviados por nós e serviços, com confirmação, e pode enviar ordens a um nó por MQTT, aguardando ACK ou NACK dentro de prazos (ligar a RF exige confirmação); e as definições RDS de uma estação a um nó RDS; experimentado apenas com dobles, nenhuma ordem chegou a um nó real. Guarda um histórico das leituras dos nós (mínimo, média e máximo de cada intervalo) e disponibiliza-o; ligado de origem durante 24 horas, com as leituras simuladas marcadas; experimentado apenas com leituras inventadas e simuladas. Responde também às rotas das cadeias principal e de reserva, apenas sobre uma cadeia simulada; uma ordem só escolhe um ramo e nunca liga a RF.
 
 ## Capturas de ecrã
 

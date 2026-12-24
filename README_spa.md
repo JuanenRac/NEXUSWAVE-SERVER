@@ -25,23 +25,23 @@ GPL-3.0-or-later - see LICENSE
 
 <p align="center">
   <img src="https://img.shields.io/badge/License-GPL--3.0--or--later-0284c7.svg" alt="License">
-  <img src="https://img.shields.io/badge/Version-0.0.4-1d4ed8.svg" alt="Version">
+  <img src="https://img.shields.io/badge/Version-0.0.5-1d4ed8.svg" alt="Version">
   <img src="https://img.shields.io/badge/Maturity-scaffolding-94a3b8.svg" alt="Maturity">
 </p>
 
 ---
 
-**Dónde está:** versión 0.0.4. Por ahora hay las primeras piezas de la cadena de audio, cuentas opcionales y actualizaciones apagadas por defecto, probadas solo con pruebas automáticas y en simulación; el resto de las funciones de abajo está previsto. Nada se ha probado en hardware real.
+**Dónde está:** versión 0.0.5. Por ahora hay las primeras piezas de la cadena de audio, cuentas opcionales y actualizaciones apagadas por defecto, probadas solo con pruebas automáticas y en simulación; el resto de las funciones de abajo está previsto. Nada se ha probado en hardware real.
 
 | | |
 |---|---|
-| Pruebas | 200 (`node --test`) |
+| Pruebas | 210 (`node --test`) |
 
 ## Resumen
 
 NEXUSWAVE es una plataforma modular de nodos, subsistemas y herramientas para generar, procesar, distribuir, supervisar y controlar radiodifusión FM analógica. Trabaja con MPX en banda base; no genera ni amplifica RF.
 
-El punto que expone la API, guarda el estado de los nodos y coordina clientes por HTTP, WebSocket y MQTT. No es un punto único de fallo de la emisión: cada nodo sigue funcionando solo. Hoy tiene rutas de salud e información, un registro de nodos, validación de mensajes, cuentas opcionales y actualizaciones apagadas por defecto. También sirve GET /api/v1/chain, el estado de la cadena de audio de cada nodo, alimentado por lo que publican los nodos por MQTT o, a petición, por nodos simulados; no se ha medido en equipos reales. Con una carpeta de datos conserva la lista de nodos entre reinicios y puede tener cuentas (administrador, técnico, operador y observador), sesiones, un segundo factor apagado por defecto, un registro de auditoría y copia y restauración cifradas; el token de lectura y el inicio de sesión para leer son opcionales y están apagados por defecto en el servidor; el instalador enciende el inicio de sesión para leer. Puede actualizarse a sí mismo y a Studio desde las releases de GitHub o desde un paquete firmado: las dos vías están apagadas por defecto y son solo para el administrador. Nada de esto se ha ejecutado en una máquina real; ver docs/ACCOUNTS.md, docs/UPDATES.md y CHANGELOG.md. Guarda las alarmas que envían los nodos y servicios, con reconocimiento, y puede enviar órdenes a un nodo por MQTT, esperando ACK o NACK con plazos (encender la RF exige confirmación); y los ajustes RDS de una emisora a un nodo RDS; probado solo con dobles, ninguna orden ha llegado a un nodo real. Responde además a las rutas de las cadenas principal y de reserva, solo sobre una cadena simulada; una orden solo elige una rama y nunca enciende la RF.
+El punto que expone la API, guarda el estado de los nodos y coordina clientes por HTTP, WebSocket y MQTT. No es un punto único de fallo de la emisión: cada nodo sigue funcionando solo. Hoy tiene rutas de salud e información, un registro de nodos, validación de mensajes, cuentas opcionales y actualizaciones apagadas por defecto. También sirve GET /api/v1/chain, el estado de la cadena de audio de cada nodo, alimentado por lo que publican los nodos por MQTT o, a petición, por nodos simulados; no se ha medido en equipos reales. Con una carpeta de datos conserva la lista de nodos entre reinicios y puede tener cuentas (administrador, técnico, operador y observador), sesiones, un segundo factor apagado por defecto, un registro de auditoría y copia y restauración cifradas; el token de lectura y el inicio de sesión para leer son opcionales y están apagados por defecto en el servidor; el instalador enciende el inicio de sesión para leer. Puede actualizarse a sí mismo y a Studio desde las releases de GitHub o desde un paquete firmado: las dos vías están apagadas por defecto y son solo para el administrador. Nada de esto se ha ejecutado en una máquina real; ver docs/ACCOUNTS.md, docs/UPDATES.md y CHANGELOG.md. Guarda las alarmas que envían los nodos y servicios, con reconocimiento, y puede enviar órdenes a un nodo por MQTT, esperando ACK o NACK con plazos (encender la RF exige confirmación); y los ajustes RDS de una emisora a un nodo RDS; probado solo con dobles, ninguna orden ha llegado a un nodo real. Guarda un histórico de las lecturas de los nodos (mínimo, media y máximo de cada intervalo) y lo sirve; activado de fábrica durante 24 horas, con las lecturas simuladas marcadas; probado solo con lecturas inventadas y simuladas. Responde además a las rutas de las cadenas principal y de reserva, solo sobre una cadena simulada; una orden solo elige una rama y nunca enciende la RF.
 
 ## Capturas de pantalla
 
