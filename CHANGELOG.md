@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- CodeQL workflow: newer pinned version of the CodeQL action.
 - Deployment guide: the example access list of the broker is now run against a real broker by NEXUSWAVE-TEST; it says how the RDS node signs in.
 - README (eight languages): the quick facts give the number of automated tests. The list of repositories includes NEXUSWAVE-IOS.
 - The limit of requests per client address is now on by default, at 300 a minute. `NEXUSWAVE_RATE_LIMIT_PER_MINUTE` changes it and `0` switches it off; an installation that never set it gets the limit when it is updated. The contract copy was refreshed from NEXUSWAVE-API.
