@@ -124,6 +124,28 @@ test("an order without answer or refused is sent again after a while, and a rest
   assert.equal(published.length, 4);
 });
 
+test("the report of a node gives its frequency and whether it takes power orders", async () => {
+  const power = new PowerSchedules(null);
+  const announce = (capabilities: unknown, source = "tx-1"): Envelope =>
+    ({ ...report({}), msg_type: "node.capabilities.report", payload: { node_id: source, capabilities } });
+  power.addMessage(report({ frequency_mhz: 98 }), AT);
+  const seen = () => {
+    const node = power.status("tx-1", AT + 1000).node;
+    return [node?.frequency_mhz, node?.power_control];
+  };
+  assert.deepEqual(seen(), [98, null]);
+  power.addMessage(announce(["identify", "restart"]), AT);
+  assert.deepEqual(seen(), [98, false]);
+  power.addMessage(announce(["identify", "transmitter.power.set"]), AT);
+  assert.deepEqual(seen(), [98, true]);
+  // A report for another node, or without a list, changes nothing.
+  power.addMessage(announce([], "tx-2"), AT);
+  power.addMessage(announce("transmitter.power.set"), AT);
+  assert.deepEqual(seen(), [98, true]);
+  power.addMessage(report({}), AT);
+  assert.deepEqual(seen(), [null, true]);
+});
+
 test("the level changes survive a restart, and the backup carries the timetables", async (t) => {
   const data = await folder(t);
   const power = new PowerSchedules(data);

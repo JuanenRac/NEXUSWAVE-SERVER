@@ -9,12 +9,14 @@ import { FailureLimiter } from "../limiter";
 import { DEFAULT_TIMEOUT_MS, MAX_TIMEOUT_MS, MIN_TIMEOUT_MS, POWER_SET, type CommandCenter, type CommandState } from "../monitoring/commands";
 import { clockKnown } from "../rds/templates";
 import type { DataDir } from "../storage";
-import { FRESH_MS, holdOf, MAX_REPORTS, parseReport, type Hold, type NodeReport } from "./node";
+import { FRESH_MS, holdOf, MAX_REPORTS, parsePowerControl, parseReport, type Hold, type NodeReport } from "./node";
 import { advance, emptyPower, MAX_POWER_W, nextPower, noLevel, parsePower, powerAt, type Level, type PowerProgramme, type PowerReason } from "./schedule";
 
 const FILE = "power-schedules.json";
 const CHANGES_FILE = "power-changes.json";
 const MAX_NODES = 32;
+/** Nodes whose capabilities are remembered; as many as the list of nodes holds. */
+const MAX_ANNOUNCED = 256;
 const MAX_CHANGES = 100;
 const NODE_ID = /^[a-z0-9][a-z0-9-]{0,62}$/;
 /** While a ramp goes up, the node gets an order no more often than this. */
@@ -60,6 +62,7 @@ const isChange = (value: unknown): value is PowerChange =>
 export class PowerSchedules {
   private readonly nodes = new Map<string, Entry>();
   private readonly reports = new Map<string, NodeReport>();
+  private readonly powerControl = new Map<string, boolean>();
   private changed = false;
   private writing: Promise<unknown> = Promise.resolve();
 
@@ -96,8 +99,13 @@ export class PowerSchedules {
     return true;
   }
 
-  /** Takes the transmitter.status of a node; anything else is left. */
+  /** Takes the transmitter.status of a node, and from its capabilities whether it takes power orders; anything else is left. */
   addMessage(message: Envelope, nowMs: number): void {
+    const control = parsePowerControl(message);
+    if (control !== null) {
+      if (this.powerControl.has(message.source) || this.powerControl.size < MAX_ANNOUNCED) this.powerControl.set(message.source, control);
+      return;
+    }
     const report = parseReport(message, nowMs);
     if (report === null || (!this.reports.has(message.source) && this.reports.size >= MAX_REPORTS)) return;
     this.reports.set(message.source, report);
@@ -190,7 +198,8 @@ export class PowerSchedules {
       clock_ok: clockKnown(now),
       // False only with a report of a node that measures.
       simulated: report === undefined || report.simulated,
-      node: report === undefined ? null : { ...report, stale: nowMs - report.reported_ms > FRESH_MS },
+      node: report === undefined ? null
+        : { ...report, power_control: this.powerControl.get(nodeId) ?? null, stale: nowMs - report.reported_ms > FRESH_MS },
       order: entry.sent === null ? null : {
         power_w: entry.sent.power_w,
         sent_ms: entry.sent.at_ms,

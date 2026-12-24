@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- What the node of a transmitter reported (`GET /api/v1/nodes/{node_id}/power-schedule`) also gives its frequency (`frequency_mhz`) and whether it takes power orders (`power_control`, null until the node has sent its capabilities). Tried with simulated nodes only.
 - Power of a transmitter: a fault, an open interlock or mute (of the node or chosen by the operator) come before the timetable and hold it at 0 W. With `send` (off by default) the level goes to the node as `transmitter.power.set`, and `POST /api/v1/nodes/{node_id}/power` sends one by hand. The node's own maximum wins, and no order switches RF on. Level changes carry their reason and are kept across restarts. Tried with a simulated node only.
 - The server takes `transmitter.status` of a node and keeps it in the history (kind `transmitter`).
 - The encrypted backup carries the power timetables and the RDS programmes of the nodes.
