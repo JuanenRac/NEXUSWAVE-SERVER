@@ -50,6 +50,6 @@ async function probed(settings: string): Promise<string> {
 }
 
 test("the port of the monitoring page is tried only on the address the page will listen on", { skip }, async () => {
-  assert.match(await probed(""), /^bind 127\.0\.0\.1 18195\nstop port 18195 is not free/);
+  assert.match(await probed(""), /^bind 127\.0\.0\.1 18195\nstop port 18195 is not free on 127\.0\.0\.1/);
   assert.match(await probed("NEXUSWAVE_WEB_HOST=192.0.2.7\n"), /^bind 192\.0\.2\.7 18195\n/);
 });

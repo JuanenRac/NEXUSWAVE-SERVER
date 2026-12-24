@@ -294,12 +294,14 @@ def monitoring_web_on() -> None:
         raise Stop("NEXUSWAVE-MONITORING is not installed here (it needs a signed release): its web page cannot be turned on")
     host = setting("web.env", "NEXUSWAVE_WEB_HOST", "127.0.0.1")
     if not MONITORING_DROP_IN.is_file():
-        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
-            probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-            try:
-                probe.bind((host, MONITORING_PORT))  # the address the page will listen on, no other
-            except OSError as error:
-                raise Stop(f"port {MONITORING_PORT} is not free ({error.strerror})") from error
+        try:
+            # A name in web.env is turned into its address: the port is tried there and nowhere else.
+            family, kind, _, _, address = socket.getaddrinfo(host, MONITORING_PORT, type=socket.SOCK_STREAM)[0]
+            with socket.socket(family, kind) as probe:
+                probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+                probe.bind(address)
+        except OSError as error:
+            raise Stop(f"port {MONITORING_PORT} is not free on {host} ({error.strerror})") from error
     os.umask(0o022)
     MONITORING_WEB.mkdir(mode=0o755, exist_ok=True)
     monitoring_certificate()
