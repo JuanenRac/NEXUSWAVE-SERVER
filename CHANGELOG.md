@@ -17,6 +17,7 @@
 
 ### Changed
 
+- The project manifest and the texts of the README files (eight languages) describe what the repository does today in place of calling it a skeleton.
 - README screenshot of the server answers taken again from the running server.
 
 ## [0.0.3] - Accounts, alarms, orders, chains and hardening
