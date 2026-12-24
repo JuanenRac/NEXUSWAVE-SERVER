@@ -42,6 +42,12 @@ export interface Config {
   restart: boolean;
   /** Sessions one account may hold at once; 0: no limit of its own. */
   sessionsPerAccount: number;
+  /** Hours a reading of a node is kept; 0: no history. */
+  historyHours: number;
+  /** Seconds one stored point of the history covers. */
+  historyStepS: number;
+  /** Most points of the history, all series together. */
+  historyMaxPoints: number;
   /** Security headers on the answers of the API. */
   securityHeaders: boolean;
   /** `Host` is checked while anyone on this machine reads without a login (see `checkedHost`). */
@@ -145,6 +151,9 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     auditMaxBytes: bounded(env, "NEXUSWAVE_AUDIT_MAX_BYTES", 5_000_000, 10_000, 100_000_000),
     restart: env.NEXUSWAVE_RESTART === "1",
     sessionsPerAccount: bounded(env, "NEXUSWAVE_SESSIONS_PER_ACCOUNT", 16, 0, 256),
+    historyHours: bounded(env, "NEXUSWAVE_HISTORY_HOURS", 24, 0, 720),
+    historyStepS: bounded(env, "NEXUSWAVE_HISTORY_STEP_S", 10, 1, 3600),
+    historyMaxPoints: bounded(env, "NEXUSWAVE_HISTORY_MAX_POINTS", 1_000_000, 1000, 5_000_000),
     securityHeaders: protection(env, "NEXUSWAVE_SECURITY_HEADERS"),
     hostCheck: protection(env, "NEXUSWAVE_HOST_CHECK"),
     eventsRecheck: protection(env, "NEXUSWAVE_EVENTS_RECHECK"),
@@ -174,6 +183,9 @@ export function publicSettings(config: Config): Record<string, string | number |
     auth_window_ms: config.authWindowMs,
     rate_limit_per_minute: config.rateLimitPerMinute,
     sessions_per_account: config.sessionsPerAccount,
+    history_hours: config.historyHours,
+    history_step_s: config.historyStepS,
+    history_max_points: config.historyMaxPoints,
     security_headers: config.securityHeaders,
     host_check: config.hostCheck,
     events_recheck: config.eventsRecheck,

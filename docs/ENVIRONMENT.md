@@ -31,6 +31,7 @@ See `.env.example`. A wrong value stops the server at start.
 | `NEXUSWAVE_UPDATE`, `NEXUSWAVE_UPDATE_SIMULATE`, `NEXUSWAVE_MAINT_SOCKET` | off, off, `/run/nexuswave-maintenance/helper.sock` | [UPDATES.md](UPDATES.md) |
 | `NEXUSWAVE_RESTART` | off | below |
 | `NEXUSWAVE_SESSIONS_PER_ACCOUNT` | 16 | below |
+| `NEXUSWAVE_HISTORY_HOURS`, `NEXUSWAVE_HISTORY_STEP_S`, `NEXUSWAVE_HISTORY_MAX_POINTS` | 24, 10, 1000000 | below |
 | `NEXUSWAVE_SECURITY_HEADERS`, `NEXUSWAVE_HOST_CHECK`, `NEXUSWAVE_EVENTS_RECHECK` | on | below |
 
 The settings of the update helper are in [UPDATES.md](UPDATES.md) and those of the HTTPS front below.
@@ -52,6 +53,12 @@ The user is `NEXUSWAVE_MQTT_USERNAME`. Its password is `NEXUSWAVE_MQTT_PASSWORD`
 ## Data and accounts
 
 The data folder, the accounts, the second factor, the audit log and backup are in [ACCOUNTS.md](ACCOUNTS.md).
+
+## History of readings
+
+The server keeps what the nodes measured: their telemetry (`nexuswave/<node>/audio/mpx|source|processing/status` over MQTT, or `POST /api/v1/messages`) and their chain status. `GET /api/v1/history` lists the series and `GET /api/v1/history/{node_id}` gives the points, each with the lowest, mean and highest reading of its time; simulated readings keep their mark. The times are those of the server, and a retained message is not taken.
+
+`NEXUSWAVE_HISTORY_HOURS` is how long a point is kept (24, up to 720; `0` switches the history off) and `NEXUSWAVE_HISTORY_STEP_S` what one point covers (10 seconds). `NEXUSWAVE_HISTORY_MAX_POINTS` bounds the memory: at most 256 series, and over that many points the oldest of the longest series go first. With a data folder the points are appended to `history.jsonl` there every `NEXUSWAVE_SAVE_INTERVAL_MS`; a power cut loses at most what had not been written. Without a data folder a restart empties it. The backup of the installation takes the file; the encrypted backup of the API does not. With `NEXUSWAVE_SIMULATE_CHAIN=1` the history is made of the simulated chain, marked as such.
 
 ## Updates
 

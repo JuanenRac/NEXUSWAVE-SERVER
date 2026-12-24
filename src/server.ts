@@ -18,6 +18,7 @@ import { ChainFeed, connectChainFeed, noChain, simulatedChainFrom } from "./chai
 import { checkedHost, loadConfig, publicSettings } from "./config";
 import { readEnvelope } from "./contracts";
 import { attachEvents } from "./events";
+import { History } from "./history/store";
 import { FailureLimiter, RequestLimiter } from "./limiter";
 import { AlarmStore, parseAlarm } from "./monitoring/alarms";
 import { CommandCenter } from "./monitoring/commands";
@@ -44,6 +45,14 @@ const accounts: Accounts = {
   audit: new AuditLog(folder?.file("audit.jsonl") ?? null, config.auditMaxBytes),
 };
 if (folder !== null) registry.replace(parseNodes((await folder.read("nodes.json")) ?? []) ?? []);
+// The readings of the nodes over time; in the data folder when there is one.
+const history = new History({
+  retentionHours: config.historyHours,
+  stepS: config.historyStepS,
+  maxPoints: config.historyMaxPoints,
+  file: folder?.file("history.jsonl") ?? null,
+});
+await history.load(Date.now());
 const alarms = new AlarmStore();
 if (folder !== null) alarms.restore(await folder.read("alarms.json"));
 // The audio automation exists only in the simulation; its schedule, override and history are kept with a data folder.
@@ -75,11 +84,13 @@ const save = async (): Promise<void> => {
     await folder.write("alarms.json", state);
     writtenAlarms = alarmText;
   }
+  await history.flush(Date.now());
 };
 /** Before the process ends: keeps what changed and waits for every write under way, the audit log included. */
 const close = async (code: number): Promise<void> => {
   try {
     await save();
+    await history.flush(Date.now(), true);
     await Promise.all([folder?.flush(), accounts.audit.flush()]);
   } catch (error) {
     console.error(error);
@@ -101,6 +112,20 @@ const chainSource = config.simulateChain ? simulatedChainFrom(Date.now()) : conf
 const switching = redundancyConfig(config.redundancyFile === null ? {} : JSON.parse(readFileSync(config.redundancyFile, "utf8")));
 const redundancy = config.simulateChain ? simulatedRedundancy(switching) : noRedundancy();
 if (redundancy.simulated) setInterval(() => void redundancy.tick(), TICK_MS).unref();
+// The chain status is not a message: the history looks at it each second and takes what is new.
+const sampled = new Map<string, number>();
+if (config.historyHours > 0) {
+  setInterval(() => {
+    const now = Date.now();
+    const status = chainSource(now);
+    for (const node of status.nodes) {
+      if (sampled.get(node.node_id) === node.updated_ms) continue;
+      if (sampled.size >= 1024) sampled.clear();
+      sampled.set(node.node_id, node.updated_ms);
+      history.addChain(node, status.simulated, now);
+    }
+  }, 1000).unref();
+}
 const limiter = new FailureLimiter(config.authMaxFailures, config.authWindowMs);
 // One guard for the routes and the event socket, so that both count the same failed reads.
 const reads = new ReadGuard(
@@ -150,6 +175,7 @@ const server = createServer(createApp(registry, config.ingestToken, () => broadc
     save: () => void saveAutomation().catch((error: unknown) => console.error(error)),
     backup: folder === null ? undefined : automationBackup(automation, folder),
   },
+  history,
 ));
 broadcast = attachEvents(server, state, config.eventsMaxClients, reads, { recheck: config.eventsRecheck, ownHost: checkedHost(config) });
 trustProxy(server, config.trustedProxy);
@@ -163,7 +189,7 @@ if (config.mqttUrl !== null) {
   broker.on("close", () => (mqttUp = false));
   broker.on("error", (error) => console.error("MQTT:", error.message));
   if (!config.simulateChain) connectChainFeed(broker, chainFeed);
-  broker.on("message", (topic, data) => {
+  broker.on("message", (topic, data, packet) => {
     // The status of the chain is not an envelope: the feed takes it and the registry does not see it.
     if (chainFeed.accepts(topic)) return;
     const message = readEnvelope(data);
@@ -174,6 +200,8 @@ if (config.mqttUrl !== null) {
     if (!registry.record(message, Date.now())) return;
     if (alarm !== null) alarms.apply(alarm, Date.now());
     commands.reply(message, Date.now());
+    // A retained message is the past: it is not a reading of now.
+    if (!packet.retain) history.addMessage(message, Date.now());
     broadcast();
   });
 }

@@ -11,6 +11,8 @@ import type { Accounts } from "./accounts/guard";
 import { registerAccountRoutes } from "./accounts/routes";
 import { Sessions } from "./accounts/sessions";
 import { MESSAGE_MAX_BYTES, parseEnvelope } from "./contracts";
+import { registerHistoryRoutes } from "./history/routes";
+import { History } from "./history/store";
 import { noChain, type ChainSource } from "./chain";
 import { FailureLimiter, RequestLimiter } from "./limiter";
 import { AlarmStore, parseAlarm } from "./monitoring/alarms";
@@ -58,6 +60,8 @@ export function createApp(
   { headers = true, ownHost = null }: Protection = {},
   // Null: automation is off. `save` keeps what a route changed.
   automation: { engine: Automation | null; save: () => void; backup?: AutomationBackup } = { engine: null, save: () => {} },
+  // In memory when the entry point gives none.
+  history: History = new History(),
 ): Express {
   const app = express();
   app.disable("x-powered-by");
@@ -130,6 +134,7 @@ export function createApp(
     }
     if (alarm !== null) monitoring.alarms.apply(alarm, Date.now());
     monitoring.commands.reply(message, Date.now());
+    history.addMessage(message, Date.now());
     onChange();
     response.status(202).json({ accepted: message.msg_id });
   });
@@ -150,6 +155,7 @@ export function createApp(
   });
   registerSystemRoutes(app, system, accounts, adminToken, registry, admins);
   registerMonitoringRoutes(app, { ...monitoring, accounts, adminToken, readable, limiter: admins });
+  registerHistoryRoutes(app, history, readable);
   registerRedundancyRoutes(app, { redundancy, accounts, adminToken, readable, limiter: admins });
   registerAutomationRoutes(app, { automation: automation.engine, save: automation.save, accounts, adminToken, readable, limiter: admins });
   // The errors of the body parser, with the typed codes of the contract; no error answers with a stack trace.
