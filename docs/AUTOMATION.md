@@ -40,6 +40,8 @@ One JSON document, read with `GET /api/v1/automation/schedule` and replaced whol
 
 `GET /api/v1/emission` gives one entry for each period with the same source, profile and reason: when it began and ended, the names, why (`default`, `schedule`, `silence`, `manual`), who chose it by hand, and whether it is simulated. The last 5000 periods are kept in `emission.json` of the data folder, apart from the hours of the history. A period that was going on when the server stopped is marked `interrupted`; its end is the last time it was written, at most five minutes before after a power cut. Without the automation nothing new is recorded and `available` is false. The encrypted backup of the API does not carry this file.
 
+The same answer carries `silences`: what the nodes report as silence, with its start and end. A silence comes from the alarm `silence` or `both_silent` of a node (a silent primary source with its backup playing is not one) or from the silence mark of the chain meters. What a simulated node says is marked as simulated. A node that goes quiet leaves it `interrupted`. On by default; `GET` and `PUT /api/v1/emission/settings` (`silence_log`, administrator or technician) switch it, and it is kept across restarts. Tried with simulated nodes only.
+
 ## Keeping it
 
 With a data folder the schedule, the override and the history are kept in `automation.json` and come back after a restart. The encrypted backup of the server carries what is in this file, also while automation is off, and a restore puts it back (`docs/ACCOUNTS.md`).

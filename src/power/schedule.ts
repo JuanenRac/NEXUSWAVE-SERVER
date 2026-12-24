@@ -29,9 +29,13 @@ export interface PowerProgramme {
   ramp_s: number;
   slots: PowerSlot[];
   override: { power_w: number; until_ms: number } | null;
+  /** The operator holds the transmitter at 0 W. */
+  mute: boolean;
+  /** Send the level to the node as `transmitter.power.set`. */
+  send: boolean;
 }
 
-export const emptyPower = (): PowerProgramme => ({ enabled: false, max_w: 0, default_w: 0, ramp_s: 0, slots: [], override: null });
+export const emptyPower = (): PowerProgramme => ({ enabled: false, max_w: 0, default_w: 0, ramp_s: 0, slots: [], override: null, mute: false, send: false });
 
 type Json = Record<string, unknown>;
 const isObject = (value: unknown): value is Json => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -44,8 +48,9 @@ const matches = (value: unknown, form: RegExp): boolean => typeof value === "str
 
 /** The timetable of a request or of the file, or null when anything in it is not accepted. */
 export function parsePower(value: unknown): PowerProgramme | null {
-  if (!isObject(value) || !only(value, ["enabled", "max_w", "default_w", "ramp_s", "slots", "override"])) return null;
-  const { enabled, max_w: max, default_w: fallback, ramp_s: ramp, slots, override } = value;
+  if (!isObject(value) || !only(value, ["enabled", "max_w", "default_w", "ramp_s", "slots", "override", "mute", "send"])) return null;
+  const { enabled, max_w: max, default_w: fallback, ramp_s: ramp, slots, override, mute = false, send = false } = value;
+  if (typeof mute !== "boolean" || typeof send !== "boolean") return null;
   if (typeof enabled !== "boolean" || !power(max, MAX_POWER_W) || !power(fallback, max as number) || !whole(ramp, 0, 600)) return null;
   const limit = max as number;
   const slotValid = (slot: unknown): boolean =>
@@ -56,7 +61,7 @@ export function parsePower(value: unknown): PowerProgramme | null {
   if (!Array.isArray(slots) || slots.length > MAX_SLOTS || !slots.every(slotValid)) return null;
   if (override !== null && !(isObject(override) && only(override, ["power_w", "until_ms"]) && power(override.power_w, limit) &&
     whole(override.until_ms, 0, Number.MAX_SAFE_INTEGER))) return null;
-  return value as unknown as PowerProgramme;
+  return { ...value, mute, send } as unknown as PowerProgramme;
 }
 
 export type PowerReason = "override" | "slot" | "default";

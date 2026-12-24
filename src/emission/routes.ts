@@ -1,9 +1,12 @@
 // NEXUSWAVE-SERVER - the route of the emission log. It only reads.
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 
-import type { Express, RequestHandler } from "express";
+import express, { type Express, type RequestHandler } from "express";
+import { address, allow, type Accounts } from "../accounts/guard";
 import type { Automation } from "../automation/engine";
+import { FailureLimiter } from "../limiter";
 import type { EmissionLog } from "./log";
+import type { SilenceLog } from "./silence";
 
 export const DEFAULT_LIMIT = 200;
 
@@ -15,7 +18,36 @@ function whole(value: unknown, fallback: number, min: number, max: number): numb
   return found >= min && found <= max ? found : null;
 }
 
-export function registerEmissionRoutes(app: Express, log: EmissionLog, automation: Automation | null, readable: RequestHandler): void {
+export function registerEmissionRoutes(app: Express, options: {
+  log: EmissionLog;
+  silence: SilenceLog;
+  automation: Automation | null;
+  readable: RequestHandler;
+  accounts: Accounts;
+  adminToken: string | null;
+  limiter?: FailureLimiter;
+}): void {
+  const { log, silence, automation, readable, accounts, adminToken } = options;
+  const editors = allow(accounts, adminToken, options.limiter ?? new FailureLimiter(), "admin", "technician");
+
+  app.get("/api/v1/emission/settings", readable, (_request, response) => {
+    response.json({ silence_log: silence.enabled });
+  });
+
+  app.put("/api/v1/emission/settings", editors, express.json({ limit: 1024 }), async (request, response) => {
+    const input = (request.body ?? {}) as Record<string, unknown>;
+    if (typeof input.silence_log !== "boolean" || Object.keys(input).length !== 1) return void response.status(400).json({ error: "rejected" });
+    await silence.setEnabled(input.silence_log, Date.now());
+    accounts.audit.write({
+      actor: response.locals.actor as string,
+      address: address(request),
+      action: `silence log ${input.silence_log ? "on" : "off"}`,
+      status: 200,
+      target: "emission",
+    });
+    response.json({ silence_log: silence.enabled });
+  });
+
   app.get("/api/v1/emission", readable, (request, response) => {
     const from = whole(request.query.from_ms, 0, 0, Number.MAX_SAFE_INTEGER);
     const to = whole(request.query.to_ms, Number.MAX_SAFE_INTEGER, 0, Number.MAX_SAFE_INTEGER);
@@ -26,6 +58,6 @@ export function registerEmissionRoutes(app: Express, log: EmissionLog, automatio
     }
     // The rules are applied first, so that the period going on is the one of now.
     automation?.state();
-    response.json({ available: automation !== null, simulated: automation?.simulated === true, entries: log.query(from, to, limit) });
+    response.json({ available: automation !== null, simulated: automation?.simulated === true, entries: log.query(from, to, limit), silences: silence.query(from, to, limit) });
   });
 }

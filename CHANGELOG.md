@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- Power of a transmitter: a fault, an open interlock or mute (of the node or chosen by the operator) come before the timetable and hold it at 0 W. With `send` (off by default) the level goes to the node as `transmitter.power.set`, and `POST /api/v1/nodes/{node_id}/power` sends one by hand. The node's own maximum wins, and no order switches RF on. Level changes carry their reason and are kept across restarts. Tried with a simulated node only.
+- The server takes `transmitter.status` of a node and keeps it in the history (kind `transmitter`).
+- The encrypted backup carries the power timetables and the RDS programmes of the nodes.
+- Emission log: the silences the nodes report, with their start and end; simulated nodes are marked. On by default, switched with `PUT /api/v1/emission/settings`.
 - Reading of RDS sources hardened: the connection goes to the address that was checked, the element named in an XML source is searched as plain text, and a file path is checked to stay inside the configured folder.
 - Power timetable of a transmitter (`docs/POWER_SCHEDULE.md`), in simulation: slots by hour, weekday and date, a ramp, a choice by hand until a moment and a configured maximum. Off until turned on; no order goes to a node and RF is never switched on.
 - Live texts of the RDS of a node (`docs/RDS_LIVE.md`): names (PS) and RadioTexts in turn with the time, the day and the frequency, data from MQTT, an HTTP address, the metadata of a stream, a file or a webhook, a weekly timetable with exceptions by date, messages by the clock and a preview of any moment. Every part can be switched off; off for every node until turned on. It never switches RF on, and no source changes TA, TP or PTY.

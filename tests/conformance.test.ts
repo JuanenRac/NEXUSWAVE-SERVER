@@ -221,6 +221,19 @@ test("every operation of the contract succeeds with an answer of the declared sh
   };
   await call("PUT /api/v1/nodes/{node_id}/power-schedule", { auth: admin, params: node, body: timetable });
   await call("GET /api/v1/nodes/{node_id}/power-schedule", { auth: READ, params: node });
+  // A node with a report, so that the status carries it.
+  const reading = {
+    schema_version: "0.0.1", msg_type: "transmitter.status", msg_id: "tx-report", timestamp_ms: 1, source: "rds-1",
+    payload: { node_id: "rds-1", simulated: true, metrics: { forward_power_w: 5, fault_active: 1 } },
+  };
+  assert.equal((await call("POST /api/v1/messages", { auth: INGEST, body: reading })).status, 202);
+  assert.equal((await call("GET /api/v1/nodes/{node_id}/power-schedule", { auth: READ, params: node })).body.reason, "fault");
+  await call("POST /api/v1/nodes/{node_id}/power", { auth: admin, params: node, body: { power_w: 10 } });
+  await call("POST /api/v1/nodes/{node_id}/power", { auth: admin, params: node, body: { power_w: 0 } });
+  await call("POST /api/v1/nodes/{node_id}/power", { auth: admin, params: node, body: {} });
+  assert.equal((await call("GET /api/v1/emission/settings", { auth: READ })).body.silence_log, true);
+  await call("PUT /api/v1/emission/settings", { auth: admin, body: { silence_log: false } });
+  await call("PUT /api/v1/emission/settings", { auth: admin, body: {} });
   const programme = {
     enabled: true, off: [], settings: "nexuswave-rds=1\npi=E2C1\n", language: "es", frequency_mhz: 101.5, override: null, delay_s: 0,
     text_case: "keep", replace: [{ find: "a", with: "b" }],

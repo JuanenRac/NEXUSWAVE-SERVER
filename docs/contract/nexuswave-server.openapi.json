@@ -4423,7 +4423,7 @@
     "/api/v1/nodes/{node_id}/power-schedule": {
       "get": {
         "summary": "Power timetable of a transmitter and the level it asks for",
-        "description": "Simulation: nothing is sent to a node.",
+        "description": "The level the timetable asks for, what holds it, what the node reported and the last order sent.",
         "security": [
           {},
           {
@@ -4503,7 +4503,7 @@
       },
       "put": {
         "summary": "Set the power timetable of a transmitter",
-        "description": "Off until `enabled` is true. Simulation: no order goes to a node and RF is never switched on.",
+        "description": "Off until `enabled` is true. Orders go to the node only with `send`; no order here switches RF on. Saving forgets what the node had reported.",
         "security": [
           {
             "session": []
@@ -5792,6 +5792,317 @@
           }
         ]
       }
+    },
+    "/api/v1/nodes/{node_id}/power": {
+      "post": {
+        "summary": "Send one power setpoint to the node of a transmitter",
+        "description": "It travels as the order `transmitter.power.set` with `arguments.power_w`, and is followed with `GET /api/v1/commands`. The node applies its own maximum (`done` with `limited_to_node_maximum`) and refuses with `nack`: `power_control_off`, `no_node_maximum`, `no_transmitter_adapter`, `invalid_power`, `fault`, `interlock_open`, `muted`. It never switches RF on.",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "adminToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "node_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "power_w"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "power_w": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 100000
+                  },
+                  "timeout_ms": {
+                    "type": "integer",
+                    "minimum": 1000,
+                    "maximum": 600000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Sent; follow it with `GET /api/v1/commands`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandState"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not what is asked (`rejected`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The account has not the role (`forbidden`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The timetable of the node sends its power (`timetable`); the node is held and only 0 W is taken (`fault`, `interlock`, `mute`); or too many orders are waiting (`busy`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body is too large (`payload_too_large`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many wrong attempts from this address (`too_many_attempts`); or over the request limit of the server (`rate_limited`); `Retry-After` gives the seconds to wait",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No MQTT broker is connected (`no_broker`), or neither an administrator token nor account exists (`admin_disabled`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          }
+        },
+        "x-nexuswave-roles": [
+          "admin",
+          "technician"
+        ]
+      }
+    },
+    "/api/v1/emission/settings": {
+      "get": {
+        "summary": "Whether the silences the nodes report are recorded",
+        "security": [
+          {},
+          {
+            "readToken": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "x-nexuswave-roles": [
+          "admin",
+          "technician",
+          "operator",
+          "observer"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmissionSettings"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "A read token is configured and it is missing or wrong (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many wrong read tokens from this address (`too_many_attempts`); `Retry-After` gives the seconds to wait; or over the request limit of the server (`rate_limited`)",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Switch the recording of silences on or off",
+        "description": "Switching it off ends the silences going on, marked as interrupted. It is kept across restarts.",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "adminToken": []
+          }
+        ],
+        "x-nexuswave-roles": [
+          "admin",
+          "technician"
+        ],
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmissionSettings"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not what is asked (`rejected`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The account has not the role (`forbidden`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body is too large (`payload_too_large`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many wrong attempts from this address (`too_many_attempts`); or over the request limit of the server (`rate_limited`); `Retry-After` gives the seconds to wait",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Neither an administrator token nor account exists (`admin_disabled`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmissionSettings"
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -6103,7 +6414,8 @@
               "restart",
               "transmitter.start",
               "transmitter.stop",
-              "rds.apply"
+              "rds.apply",
+              "transmitter.power.set"
             ]
           },
           "status": {
@@ -7536,9 +7848,10 @@
               "mpx",
               "source",
               "processing",
-              "chain"
+              "chain",
+              "transmitter"
             ],
-            "description": "`mpx`, `source` and `processing`: the telemetry of that type; `chain`: the chain status of the node."
+            "description": "`mpx`, `source`, `processing` and `transmitter`: the telemetry of that type; `chain`: the chain status of the node."
           },
           "metric": {
             "type": "string",
@@ -7640,9 +7953,10 @@
               "mpx",
               "source",
               "processing",
-              "chain"
+              "chain",
+              "transmitter"
             ],
-            "description": "`mpx`, `source` and `processing`: the telemetry of that type; `chain`: the chain status of the node."
+            "description": "`mpx`, `source`, `processing` and `transmitter`: the telemetry of that type; `chain`: the chain status of the node."
           },
           "metric": {
             "type": "string",
@@ -7947,7 +8261,8 @@
         "required": [
           "available",
           "simulated",
-          "entries"
+          "entries",
+          "silences"
         ],
         "additionalProperties": false,
         "properties": {
@@ -7964,6 +8279,13 @@
               "$ref": "#/components/schemas/EmissionEntry"
             },
             "description": "Newest first."
+          },
+          "silences": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Silence"
+            },
+            "description": "The silences the nodes reported (alarm `silence` or `both_silent`, or the silence mark of the chain meters), newest first."
           }
         }
       },
@@ -8880,6 +9202,14 @@
                 "minimum": 0
               }
             }
+          },
+          "mute": {
+            "type": "boolean",
+            "description": "The operator holds the transmitter at 0 W. False when left out."
+          },
+          "send": {
+            "type": "boolean",
+            "description": "Send the level to the node as `transmitter.power.set`. False when left out."
           }
         }
       },
@@ -8892,7 +9222,9 @@
           "next",
           "clock_ok",
           "simulated",
-          "changes"
+          "changes",
+          "node",
+          "order"
         ],
         "additionalProperties": false,
         "properties": {
@@ -8915,8 +9247,12 @@
               "override",
               "slot",
               "default",
+              "fault",
+              "interlock",
+              "mute",
               null
-            ]
+            ],
+            "description": "`fault` (a critical alarm or a latched fault of the node), `interlock` and `mute` (of the node or of the programme) come before the timetable and hold the level at 0."
           },
           "next": {
             "type": [
@@ -8945,7 +9281,7 @@
           },
           "simulated": {
             "type": "boolean",
-            "description": "True: no node takes a power order yet."
+            "description": "False only when the last report of the node is of measured values."
           },
           "changes": {
             "type": "array",
@@ -8953,7 +9289,8 @@
               "type": "object",
               "required": [
                 "at_ms",
-                "power_w"
+                "power_w",
+                "reason"
               ],
               "additionalProperties": false,
               "properties": {
@@ -8965,9 +9302,174 @@
                   "type": "number",
                   "minimum": 0,
                   "maximum": 100000
+                },
+                "reason": {
+                  "type": "string",
+                  "enum": [
+                    "override",
+                    "slot",
+                    "default",
+                    "fault",
+                    "interlock",
+                    "mute"
+                  ]
                 }
               }
+            },
+            "description": "Newest first, at most 100 by node; kept across restarts."
+          },
+          "node": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "The last `transmitter.status` of the node, or null.",
+            "required": [
+              "reported_ms",
+              "simulated",
+              "power_w",
+              "setpoint_w",
+              "max_w",
+              "fault",
+              "interlock_open",
+              "muted",
+              "stale"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "reported_ms": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "simulated": {
+                "type": "boolean"
+              },
+              "power_w": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "setpoint_w": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "max_w": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "The maximum of the node itself; it wins over the server."
+              },
+              "fault": {
+                "type": "boolean"
+              },
+              "interlock_open": {
+                "type": "boolean"
+              },
+              "muted": {
+                "type": "boolean"
+              },
+              "stale": {
+                "type": "boolean"
+              }
             }
+          },
+          "order": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "The last power order the timetable sent, or null.",
+            "required": [
+              "power_w",
+              "sent_ms",
+              "status"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "power_w": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100000
+              },
+              "sent_ms": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "status": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "sent",
+                  "acknowledged",
+                  "done",
+                  "rejected",
+                  "failed",
+                  "timed_out",
+                  null
+                ]
+              },
+              "reason": {
+                "type": "string",
+                "maxLength": 256
+              }
+            }
+          }
+        }
+      },
+      "Silence": {
+        "type": "object",
+        "required": [
+          "sequence",
+          "node_id",
+          "start_ms",
+          "interrupted",
+          "simulated"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "sequence": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "node_id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+          },
+          "start_ms": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "end_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Absent while the silence goes on."
+          },
+          "interrupted": {
+            "type": "boolean",
+            "description": "`end_ms` is the last time it was known: the server stopped, the log was switched off or the node went quiet."
+          },
+          "simulated": {
+            "type": "boolean",
+            "description": "True: a simulated node said it; nothing was silent."
+          }
+        }
+      },
+      "EmissionSettings": {
+        "type": "object",
+        "required": [
+          "silence_log"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "silence_log": {
+            "type": "boolean",
+            "description": "Record the silences the nodes report. On unless switched off."
           }
         }
       }
