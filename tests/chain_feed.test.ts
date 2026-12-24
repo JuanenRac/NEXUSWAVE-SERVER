@@ -163,3 +163,54 @@ test("the route answers with what the nodes published, with the same contract as
   server.closeAllConnections();
   server.close();
 });
+
+const meters = {
+  window_ms: 500,
+  input: { left: { peak_dbfs: -6, rms_dbfs: -15.2 }, right: { peak_dbfs: -120, rms_dbfs: -120 }, silence: false, clipped_samples: 3 },
+  mpx: { deviation_khz: 41.2, pilot_percent: 9.01 },
+};
+
+test("a node may report meters and say that its values are simulated; the answer is then marked", () => {
+  const feed = new ChainFeed();
+  assert.equal(feed.handle("nexuswave/a/chain", bytes(node("a", NOW, { simulated: true, meters }))), true);
+  feed.handle("nexuswave/b/chain", bytes(node("b", NOW)));
+  const answer = feed.source(NOW);
+  assert.equal(answer.simulated, true);
+  assert.deepEqual(answer.nodes[0]?.meters, meters);
+  assert.equal(answer.nodes[1]?.simulated, undefined);
+  assert.deepEqual(problems(answer, chainSchema, "chain"), []);
+});
+
+test("meters out of the contract are refused with the whole message", () => {
+  const feed = new ChainFeed();
+  const bad = [
+    { meters: {} },
+    { meters: { window_ms: 0 } },
+    { meters: { window_ms: 500, extra: 1 } },
+    { meters: { window_ms: 500, input: { ...meters.input, left: { peak_dbfs: 1, rms_dbfs: -3 } } } },
+    { meters: { window_ms: 500, input: { ...meters.input, silence: "no" } } },
+    { meters: { window_ms: 500, mpx: { pilot_percent: -1 } } },
+    { meters: { window_ms: 500, mpx: { loudness: 1 } } },
+    { simulated: "yes" },
+  ];
+  for (const change of bad) assert.equal(feed.handle("nexuswave/a/chain", bytes({ ...node("a", NOW), ...change })), false, JSON.stringify(change));
+  assert.deepEqual(feed.source(NOW).nodes, []);
+});
+
+test("the meters are answered only to who asks for them", async () => {
+  const feed = new ChainFeed();
+  feed.handle("nexuswave/a/chain", bytes(node("a", Date.now(), { simulated: true, meters })));
+  const server = createApp(new NodeRegistry(), null, () => {}, feed.source).listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const at = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/v1/chain`;
+  try {
+    const plain = (await (await fetch(at)).json()) as { simulated: boolean; nodes: ChainNode[] };
+    assert.equal(plain.simulated, true);
+    assert.deepEqual(Object.keys(plain.nodes[0] as ChainNode).sort(), ["clock_drift_ppm", "level_dbfs", "node_id", "peak_limiter", "rds", "rtp", "updated_ms"]);
+    const full = (await (await fetch(`${at}?detail=meters`)).json()) as { nodes: ChainNode[] };
+    assert.deepEqual(full.nodes[0]?.meters, meters);
+    assert.equal(full.nodes[0]?.simulated, true);
+  } finally {
+    server.close();
+  }
+});

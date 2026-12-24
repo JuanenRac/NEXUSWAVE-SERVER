@@ -122,7 +122,7 @@ if (config.historyHours > 0) {
       if (sampled.get(node.node_id) === node.updated_ms) continue;
       if (sampled.size >= 1024) sampled.clear();
       sampled.set(node.node_id, node.updated_ms);
-      history.addChain(node, status.simulated, now);
+      history.addChain(node, config.simulateChain || node.simulated === true, now);
     }
   }, 1000).unref();
 }

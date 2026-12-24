@@ -150,6 +150,20 @@
     "/api/v1/chain": {
       "get": {
         "summary": "Status of the audio chain of each node: level, clock drift, RTP counters, peak limiter and RDS",
+        "parameters": [
+          {
+            "name": "detail",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "meters"
+              ]
+            },
+            "description": "`meters`: each node also carries `simulated` and `meters` when it reports them. Without it a node has exactly the required fields, as before."
+          }
+        ],
         "responses": {
           "200": {
             "description": "Success",
@@ -4756,7 +4770,7 @@
         "properties": {
           "simulated": {
             "type": "boolean",
-            "description": "True when the values come from the simulator of the server and not from nodes."
+            "description": "True when the values come from the simulator of the server, or when any node of the answer says its values are computed and not measured."
           },
           "nodes": {
             "type": "array",
@@ -4805,6 +4819,13 @@
             "type": "integer",
             "minimum": 0,
             "description": "Time of the last reading, in milliseconds since the Unix epoch."
+          },
+          "simulated": {
+            "type": "boolean",
+            "description": "True when the values of this node were computed by a program and not measured on equipment. Absent means not stated."
+          },
+          "meters": {
+            "$ref": "#/components/schemas/ChainMeters"
           }
         }
       },
@@ -6615,6 +6636,106 @@
             }
           }
         }
+      },
+      "ChannelLevel": {
+        "type": "object",
+        "required": [
+          "peak_dbfs",
+          "rms_dbfs"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "peak_dbfs": {
+            "type": "number",
+            "minimum": -120,
+            "maximum": 0,
+            "description": "Highest sample of the window, in dB relative to full scale; -120 is silence."
+          },
+          "rms_dbfs": {
+            "type": "number",
+            "minimum": -120,
+            "maximum": 0,
+            "description": "RMS of the window, in dB relative to full scale; -120 is silence."
+          }
+        }
+      },
+      "InputMeters": {
+        "type": "object",
+        "required": [
+          "left",
+          "right",
+          "silence",
+          "clipped_samples"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "left": {
+            "$ref": "#/components/schemas/ChannelLevel"
+          },
+          "right": {
+            "$ref": "#/components/schemas/ChannelLevel"
+          },
+          "silence": {
+            "type": "boolean",
+            "description": "True while both channels stay under the silence threshold of the node."
+          },
+          "clipped_samples": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Samples of the input at full scale in the window."
+          }
+        },
+        "description": "The audio as it enters the chain, before any processing."
+      },
+      "MpxMeters": {
+        "type": "object",
+        "required": [],
+        "additionalProperties": false,
+        "properties": {
+          "deviation_khz": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Peak deviation of the window."
+          },
+          "pilot_percent": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Level of the 19 kHz pilot, percent of 75 kHz."
+          },
+          "rds_percent": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Level of the RDS subcarrier, percent of 75 kHz."
+          },
+          "clipped_samples": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Audio samples that reached full scale after the pre-emphasis, in the window."
+          }
+        },
+        "description": "The composite. A value that could not be obtained is left out, never written as zero."
+      },
+      "ChainMeters": {
+        "type": "object",
+        "required": [
+          "window_ms"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "window_ms": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 60000,
+            "description": "Time the readings cover."
+          },
+          "input": {
+            "$ref": "#/components/schemas/InputMeters"
+          },
+          "mpx": {
+            "$ref": "#/components/schemas/MpxMeters"
+          }
+        },
+        "description": "Readings for level meters. A part the node does not have is left out."
       }
     },
     "securitySchemes": {

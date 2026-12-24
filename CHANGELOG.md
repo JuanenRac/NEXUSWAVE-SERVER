@@ -4,6 +4,7 @@
 
 ### Added
 
+- Level meters of the chain: a node may report peak and RMS of its input, silence, clipped samples and deviation, pilot and RDS of the composite, and say that its values are simulated. `GET /api/v1/chain?detail=meters` gives them; without the query the answer has the same fields as before, and it is marked as simulated when any node says so. The history marks those readings as simulated, the screen service lets the query through, and the simulation of the server has meters too.
 - History of the readings of the nodes: telemetry and chain status are kept by node and metric with the lowest, mean and highest value of each step, and read with `GET /api/v1/history` and `/api/v1/history/{node_id}`; simulated readings keep their mark. On by default for 24 hours in steps of 10 seconds (`NEXUSWAVE_HISTORY_HOURS`, `_STEP_S`, `_MAX_POINTS`), kept in the data folder. Tried with made-up readings and the simulated chain; not with a node on a board.
 
 ## [0.0.4] - Monitoring service, backups and firewall in the installer
