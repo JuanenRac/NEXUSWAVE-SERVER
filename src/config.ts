@@ -44,6 +44,10 @@ export interface Config {
   sessionsPerAccount: number;
   /** Hours a reading of a node is kept; 0: no history. */
   historyHours: number;
+  /** Folder text sources of the RDS may read files from; null: none. */
+  rdsSourceDir: string | null;
+  /** Hosts a text source may reach although they are inside the network, or without TLS. */
+  rdsAllowedHosts: string[];
   /** Seconds one stored point of the history covers. */
   historyStepS: number;
   /** Most points of the history, all series together. */
@@ -152,6 +156,8 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     restart: env.NEXUSWAVE_RESTART === "1",
     sessionsPerAccount: bounded(env, "NEXUSWAVE_SESSIONS_PER_ACCOUNT", 16, 0, 256),
     historyHours: bounded(env, "NEXUSWAVE_HISTORY_HOURS", 24, 0, 720),
+    rdsSourceDir: env.NEXUSWAVE_RDS_SOURCE_DIR || null,
+    rdsAllowedHosts: (env.NEXUSWAVE_RDS_ALLOWED_HOSTS ?? "").split(",").map((host) => host.trim().toLowerCase()).filter((host) => host !== ""),
     historyStepS: bounded(env, "NEXUSWAVE_HISTORY_STEP_S", 10, 1, 3600),
     historyMaxPoints: bounded(env, "NEXUSWAVE_HISTORY_MAX_POINTS", 1_000_000, 1000, 5_000_000),
     securityHeaders: protection(env, "NEXUSWAVE_SECURITY_HEADERS"),

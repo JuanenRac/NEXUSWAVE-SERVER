@@ -19,11 +19,12 @@ import { checkedHost, loadConfig, publicSettings } from "./config";
 import { readEnvelope } from "./contracts";
 import { attachEvents } from "./events";
 import { EmissionLog } from "./emission/log";
+import { RdsLive } from "./rds/live";
 import { HistoryControl } from "./history/settings";
 import { History } from "./history/store";
 import { FailureLimiter, RequestLimiter } from "./limiter";
 import { AlarmStore, parseAlarm } from "./monitoring/alarms";
-import { CommandCenter } from "./monitoring/commands";
+import { CommandCenter, DEFAULT_TIMEOUT_MS, RDS_APPLY } from "./monitoring/commands";
 import { redundancyConfig } from "./redundancy/controller";
 import { noRedundancy, simulatedRedundancy, TICK_MS } from "./redundancy/source";
 import { NodeRegistry, parseNodes } from "./registry";
@@ -161,6 +162,23 @@ const commands = new CommandCenter((topic, payload) => {
   broker.publish(topic, payload, { qos: 1 });
   return true;
 }, config.commandAckMs);
+// The live texts of the RDS nodes: off until somebody turns them on for a node.
+let listened = new Set<string>();
+const listen = (topics: string[]): void => {
+  if (broker === null || !mqttUp) return;
+  const wanted = new Set(topics);
+  for (const topic of listened) if (!wanted.has(topic)) broker.unsubscribe(topic);
+  for (const topic of wanted) if (!listened.has(topic)) broker.subscribe(topic);
+  listened = wanted;
+};
+const rdsLive = new RdsLive({
+  limits: { allowedHosts: config.rdsAllowedHosts, folder: config.rdsSourceDir },
+  folder,
+  topics: listen,
+  send: (nodeId, settings, nowMs) => typeof commands.send(nodeId, RDS_APPLY, { settings }, DEFAULT_TIMEOUT_MS, "rds-live", nowMs) !== "string",
+});
+await rdsLive.load();
+setInterval(() => void rdsLive.tick(Date.now()).catch((error: unknown) => console.error(error)), 1000).unref();
 const system = {
   dataDir: config.dataDir,
   logbook,
@@ -188,6 +206,7 @@ const server = createServer(createApp(registry, config.ingestToken, () => broadc
   history,
   historyControl,
   emission,
+  rdsLive,
 ));
 broadcast = attachEvents(server, state, config.eventsMaxClients, reads, { recheck: config.eventsRecheck, ownHost: checkedHost(config) });
 trustProxy(server, config.trustedProxy);
@@ -197,6 +216,8 @@ if (config.mqttUrl !== null) {
   broker.on("connect", () => {
     mqttUp = true;
     broker?.subscribe("nexuswave/+/#");
+    listened = new Set();
+    listen(rdsLive.topics());
   });
   broker.on("close", () => (mqttUp = false));
   broker.on("error", (error) => console.error("MQTT:", error.message));
@@ -204,6 +225,8 @@ if (config.mqttUrl !== null) {
   broker.on("message", (topic, data, packet) => {
     // The status of the chain is not an envelope: the feed takes it and the registry does not see it.
     if (chainFeed.accepts(topic)) return;
+    // A topic of a text source is not a message of a node.
+    if (rdsLive.message(topic, data, Date.now())) return;
     const message = readEnvelope(data);
     // An order is what this server sends; the broker hands it back.
     if (message === null || message.msg_type === "node.command") return;
