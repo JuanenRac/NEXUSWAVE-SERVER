@@ -4,14 +4,17 @@
 # Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 #
 #   ./deploy/install.sh --public-key HEX --server nexuswave-server-X.Y.Z.tgz [--studio nexuswave-studio-X.Y.Z.tgz]
+#                       [--monitoring nexuswave-monitoring-X.Y.Z.tgz]
 #   sudo ./deploy/install.sh --apply --public-key HEX --server ... [--studio ...]
-#   sudo ./deploy/install.sh --rollback server|studio [--apply]
+#   sudo ./deploy/install.sh --rollback server|studio|monitoring [--apply]
 #
 # Without --apply nothing is changed: the machine is checked and what would be done is printed (--plan says the same).
 # Every package needs its signature beside it (PACKAGE.tgz.sig.json); an unsigned package is refused.
 #
 #   --apply            does it
-#   --rollback C       goes back to the version of the server or of Studio that ran before the last change
+#   --rollback C       goes back to the version of the server, Studio or monitoring that ran before the last change
+#   --monitoring FILE  also runs NEXUSWAVE-MONITORING as a service (needs python3 3.11 or later)
+#   --no-backup        the daily backup is installed but not switched on
 #   --public-key HEX   the public key the packages are signed with; needed on the first installation, then the one kept is used
 #   --lan              HTTPS answers the network, not only this machine
 #   --https-port N     18543        --api-port N   18190 (the server itself, on this machine only)
@@ -20,7 +23,8 @@
 #   --node PATH        the node program to run with, 22 or later, its npm beside it (default /usr/bin/node)
 #   --read-token       also make a read token, for programs that cannot sign in
 #
-# A second run keeps the settings and the certificate. It never touches the firewall or the settings of other software.
+# A second run keeps the settings and the certificate. It never touches the firewall, the updates of the system or the settings
+# of other software; system.sh does the first two, only when asked.
 # If an installation fails after it changed a version, the version that ran before is put back.
 set -euo pipefail
 umask 022
@@ -32,6 +36,8 @@ apply=0
 rollback=""
 server=""
 studio=""
+monitoring=""
+with_backup=1
 api_port=18190
 https_port=18543
 web_host=127.0.0.1
@@ -49,11 +55,13 @@ while [ $# -gt 0 ]; do
     --apply) apply=1 ;;
     --lan) web_host=0.0.0.0; asked+=("--lan") ;;
     --read-token) with_read_token=1; asked+=("--read-token") ;;
-    --server | --studio | --api-port | --https-port | --name | --cert | --key | --public-key | --node | --rollback)
+    --no-backup) with_backup=0 ;;
+    --server | --studio | --monitoring | --api-port | --https-port | --name | --cert | --key | --public-key | --node | --rollback)
       [ $# -ge 2 ] || usage "$1 needs a value"
       case "$1" in
         --server) server="$2" ;;
         --studio) studio="$2" ;;
+        --monitoring) monitoring="$2" ;;
         --api-port) api_port="$2"; asked+=("--api-port") ;;
         --https-port) https_port="$2"; asked+=("--https-port") ;;
         --name) names+=("$2") ;;
@@ -80,13 +88,15 @@ version_of() {
 
 server_version=""
 studio_version=""
+monitoring_version=""
 if [ -n "$rollback" ]; then
-  [[ "$rollback" =~ ^(server|studio)$ ]] || usage "--rollback takes server or studio"
-  [ -z "$server$studio" ] || usage "--rollback takes no package"
+  [[ "$rollback" =~ ^(server|studio|monitoring)$ ]] || usage "--rollback takes server, studio or monitoring"
+  [ -z "$server$studio$monitoring" ] || usage "--rollback takes no package"
 else
   [ -n "$server" ] || usage "--server is needed"
   server_version="$(version_of server "$server")"
   if [ -n "$studio" ]; then studio_version="$(version_of studio "$studio")"; fi
+  if [ -n "$monitoring" ]; then monitoring_version="$(version_of monitoring "$monitoring")"; fi
 fi
 for port in "$api_port" "$https_port"; do
   { [[ "$port" =~ ^[1-9][0-9]{3,4}$ ]] && [ "$port" -ge 1024 ] && [ "$port" -le 65535 ]; } || usage "a port is a number from 1024 to 65535"
@@ -188,9 +198,12 @@ restore_journal() {
     systemctl daemon-reload || true
     if [ -L "$prefix/server/current" ]; then
       systemctl restart nexuswave-server.service nexuswave-web.service || true
+      if [ -L "$prefix/monitoring/current" ]; then systemctl restart nexuswave-monitoring.service || true
+      elif [ -e "$units/nexuswave-monitoring.service" ]; then systemctl disable --now nexuswave-monitoring.service || true; fi
       if [ -f "$prefix/maintenance/maintenance.mjs" ]; then systemctl restart nexuswave-maintenance.service || true; fi
     else
       systemctl disable --now nexuswave-server.service nexuswave-web.service nexuswave-maintenance.service || true
+      if [ -e "$units/nexuswave-monitoring.service" ]; then systemctl disable --now nexuswave-monitoring.service || true; fi
     fi
   fi
 }
@@ -221,6 +234,15 @@ answers() {
     done
     [ "$up" = 1 ] || { echo "$url does not answer: see journalctl -u nexuswave-server -u nexuswave-web" >&2; return 1; }
   done
+}
+
+# The monitoring service is still running a moment after its start. Shorter than RestartSec of its unit: one that stopped is
+# waiting to be started again, not active.
+monitoring_runs() {
+  sleep 3
+  systemctl is-active --quiet nexuswave-monitoring.service && return 0
+  echo "the monitoring service does not stay up: see journalctl -u nexuswave-monitoring" >&2
+  return 1
 }
 
 # The version that ran before, for --rollback and for the maintenance helper.
@@ -261,6 +283,11 @@ if [ -n "$rollback" ]; then
     started=1
     systemctl restart nexuswave-server.service nexuswave-web.service
     if [ -f "$prefix/maintenance/maintenance.mjs" ]; then systemctl restart nexuswave-maintenance.service; fi
+  fi
+  if [ "$rollback" = monitoring ]; then
+    started=1
+    systemctl restart nexuswave-monitoring.service
+    monitoring_runs
   fi
   answers
   remember "$rollback" "$current"
@@ -324,7 +351,7 @@ check_signature() { # component version file
 # What is checked is what is unpacked: an installation works on a copy only root can write.
 if [ "$apply" = 1 ]; then
   stage="$(mktemp -d)"
-  for variable in server studio; do
+  for variable in server studio monitoring; do
     file="${!variable}"
     if [ -n "$file" ] && [ -f "$file" ]; then
       cp "$file" "$stage/"
@@ -356,7 +383,7 @@ if [ -n "$kept_key" ] && [ -n "$public_key" ] && [ "$kept_key" != "$public_key" 
   fail "--public-key differs from the key kept in $prefix/etc/maintenance.env"
 fi
 trusted_key="${kept_key:-$public_key}"
-for variable in server studio; do
+for variable in server studio monitoring; do
   file="${!variable}"
   [ -n "$file" ] || continue
   version_name="${variable}_version"
@@ -374,6 +401,16 @@ if [ -f "$server" ]; then
   else fail "this server package has no dist/web.mjs: it is older than this installer"; fi
 fi
 [ -n "$studio" ] || warn "no --studio: only the API is served"
+if [ -n "$monitoring" ]; then
+  if [ -x /usr/bin/python3 ] && /usr/bin/python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))'; then ok "python3 3.11 or later"
+  else fail "python3 3.11 or later is needed in /usr/bin/python3 for the monitoring service"; fi
+  if [ -f "$monitoring" ]; then
+    if tar -tzf "$monitoring" | grep -x "src/nexuswave_monitoring/__main__.py" >/dev/null; then ok "the monitoring package carries the service"
+    else fail "this monitoring package has no src/nexuswave_monitoring"; fi
+  fi
+elif [ -z "$(running monitoring)" ]; then
+  warn "no --monitoring: the monitoring service is not installed"
+fi
 if [ -n "$cert" ]; then
   if [ -f "$cert" ] && [ -f "$key" ]; then ok "the certificate and its key are there"; else fail "no file $cert or $key"; fi
 fi
@@ -386,7 +423,7 @@ if [ "$first_run" = 0 ]; then
   ok "installed already: the settings in $prefix/etc are kept"
   [ ${#asked[@]} -eq 0 ] || warn "not applied to the settings already there: ${asked[*]}"
 fi
-for component in server studio; do
+for component in server studio monitoring; do
   version_name="${component}_version"
   now="$(running "$component")"
   if [ -n "$now" ] && [ -n "${!version_name}" ]; then echo "  note  $component $now -> ${!version_name}"; fi
@@ -437,12 +474,14 @@ unpack_release() { # component package version
 
 before_server="$(running server)"
 before_studio="$(running studio)"
+before_monitoring="$(running monitoring)"
 unpack_release server "$server" "$server_version"
 if [ -n "$studio" ]; then unpack_release studio "$studio" "$studio_version"; fi
+if [ -n "$monitoring" ]; then unpack_release monitoring "$monitoring" "$monitoring_version"; fi
 
 run install -d -m 0750 -g nexuswave "$prefix/etc"
 run install -d -m 0700 "$prefix/etc/tls"
-run install -d -m 0755 "$prefix/maintenance" "$prefix/web"
+run install -d -m 0755 "$prefix/maintenance" "$prefix/web" "$prefix/tools"
 run install -d -m 0700 "$prefix/maintenance/state"
 
 # The settings are written once. Updating and MQTT start switched off. The tokens are made on this machine and only written to
@@ -466,6 +505,33 @@ fi
 write_once "$prefix/etc/web.env" 0640 "NEXUSWAVE_WEB_HOST=$web_host" "NEXUSWAVE_WEB_PORT=$https_port" "NEXUSWAVE_WEB_UPSTREAM=http://127.0.0.1:$api_port" \
   "NEXUSWAVE_WEB_ROOT=$prefix/studio/current/dist" NEXUSWAVE_WEB_SOURCE=127.0.0.2
 
+write_once "$prefix/etc/backup.env" 0600 NEXUSWAVE_BACKUP_DIR=/var/backups/nexuswave NEXUSWAVE_BACKUP_KEEP=14
+
+# The monitoring service signs its messages with the ingest token and reads with the read token: the ones missing are made
+# here. It gets those two only, in a file of its own that is written again from server.env on every run.
+if [ -n "$monitoring" ] || [ -n "$(running monitoring)" ]; then
+  for name in NEXUSWAVE_INGEST_TOKEN NEXUSWAVE_READ_TOKEN; do
+    if [ "$plan" = 1 ]; then
+      echo "  + make $name in $prefix/etc/server.env if it has none"
+    elif [ -z "$(setting "$prefix/etc/server.env" "$name")" ]; then
+      keep_copy "$prefix/etc/server.env"
+      sed -i "/^$name=/d" "$prefix/etc/server.env"
+      echo "$name=$(secret)" >>"$prefix/etc/server.env"
+    fi
+  done
+  if [ "$plan" = 1 ]; then
+    echo "  + write $prefix/etc/monitoring.env (mode 0600) with those two tokens and the address of the server"
+  else
+    keep_copy "$prefix/etc/monitoring.env"
+    install -m 0600 /dev/null "$prefix/etc/monitoring.env"
+    {
+      echo "NEXUSWAVE_MONITORING_SERVER=http://127.0.0.1:$api_port"
+      echo "NEXUSWAVE_INGEST_TOKEN=$(setting "$prefix/etc/server.env" NEXUSWAVE_INGEST_TOKEN)"
+      echo "NEXUSWAVE_READ_TOKEN=$(setting "$prefix/etc/server.env" NEXUSWAVE_READ_TOKEN)"
+    } >"$prefix/etc/monitoring.env"
+  fi
+fi
+
 if [ -n "$cert" ]; then
   run install -m 0644 "$cert" "$prefix/etc/tls/server.crt"
   run install -m 0600 "$key" "$prefix/etc/tls/server.key"
@@ -483,9 +549,9 @@ release="$prefix/server/releases/$server_version"
 if [ "$apply" = 1 ]; then
   keep_copy "$prefix/web/web.mjs"
   keep_copy "$prefix/maintenance/maintenance.mjs"
-  for unit in nexuswave-server nexuswave-web nexuswave-maintenance; do keep_copy "$units/$unit.service"; done
+  for unit in nexuswave-server nexuswave-web nexuswave-maintenance nexuswave-monitoring nexuswave-backup; do keep_copy "$units/$unit.service"; done
 fi
-for component in server studio; do
+for component in server studio monitoring; do
   version_name="${component}_version"
   [ -n "${!version_name}" ] || continue
   folder="$prefix/$component/releases/${!version_name}"
@@ -495,13 +561,21 @@ done
 run install -m 0644 "$release/dist/web.mjs" "$prefix/web/web.mjs"
 # The units are written with the node chosen above.
 render() { sed -e "s|^ExecStart=/usr/bin/node |ExecStart=$node |" -e "s|^Environment=PATH=|Environment=PATH=$node_dir:|" "$1"; }
-for unit in nexuswave-server nexuswave-web nexuswave-maintenance; do
+new_timer=1
+[ ! -e "$units/nexuswave-backup.timer" ] || new_timer=0
+with_monitoring=0
+if [ -n "$monitoring" ] || [ -n "$before_monitoring" ]; then with_monitoring=1; fi
+run install -m 0755 "$here/backup.sh" "$prefix/tools/backup.sh"
+run install -m 0755 "$here/system.sh" "$prefix/tools/system.sh"
+to_write=(nexuswave-server.service nexuswave-web.service nexuswave-maintenance.service nexuswave-backup.service nexuswave-backup.timer)
+[ "$with_monitoring" = 0 ] || to_write+=(nexuswave-monitoring.service)
+for unit in "${to_write[@]}"; do
   if [ "$plan" = 1 ]; then
-    echo "  + write $units/$unit.service:"
-    render "$here/$unit.service" | sed -n '/^\[Unit\]/,$p' | sed 's/^/        /'
+    echo "  + write $units/$unit:"
+    render "$here/$unit" | sed -n '/^\[Unit\]/,$p' | sed 's/^/        /'
   else
-    render "$here/$unit.service" >"$units/$unit.service"
-    chmod 0644 "$units/$unit.service"
+    render "$here/$unit" >"$units/$unit"
+    chmod 0644 "$units/$unit"
   fi
 done
 run systemctl daemon-reload
@@ -513,20 +587,25 @@ if [ "$plan" = 1 ] || [ -f "$release/dist/maintenance.mjs" ]; then
 else
   echo "this server package carries no maintenance helper: updating is not available until a newer one is installed"
 fi
+if [ "$with_monitoring" = 1 ]; then services+=(nexuswave-monitoring.service); fi
 if [ "$apply" = 1 ]; then started=1; fi
 run systemctl enable "${services[@]}"
 run systemctl restart "${services[@]}"
+# Switched on only the first time: a timer the owner switched off stays off.
+if [ "$new_timer" = 1 ] && [ "$with_backup" = 1 ]; then run systemctl enable --now nexuswave-backup.timer; fi
 
 if [ "$plan" = 1 ]; then
-  echo "firewall: not touched; open TCP $https_port yourself if the machine has one and --lan is used"
+  echo "firewall and updates of the system: not touched; see $prefix/tools/system.sh. Open TCP $https_port yourself if the machine has a firewall and --lan is used"
   if [ "$failed" = 1 ]; then echo "plan only: nothing was changed. An installation would stop at the failed checks."
   else echo "plan only: nothing was changed. Add --apply to do it."; fi
   exit 0
 fi
 
 answers || exit 1
+if [ "$with_monitoring" = 1 ]; then monitoring_runs || exit 1; fi
 if [ -n "$before_server" ] && [ "$before_server" != "$server_version" ]; then remember server "$before_server"; fi
 if [ -n "$studio" ] && [ -n "$before_studio" ] && [ "$before_studio" != "$studio_version" ]; then remember studio "$before_studio"; fi
+if [ -n "$monitoring" ] && [ -n "$before_monitoring" ] && [ "$before_monitoring" != "$monitoring_version" ]; then remember monitoring "$before_monitoring"; fi
 finished=1
 echo "done: https://$(hostname):$https_port (settings in $prefix/etc; sign in is required: create the first account with the administrator token of server.env)"
 openssl x509 -in "$prefix/etc/tls/server.crt" -noout -fingerprint -sha256 2>/dev/null || true

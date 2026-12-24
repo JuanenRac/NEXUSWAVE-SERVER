@@ -6,6 +6,7 @@
 
 * Node.js 22 or later with its `npm`: `/usr/bin/node`, or another one given with `--node PATH` (outside `/home` and `/root`); a second run keeps it. `openssl`, `tar`.
 * Access to the npm registry: the dependencies of the server are fetched at installation.
+* For `--monitoring`: Python 3.11 or later in `/usr/bin/python3`, and `nexuswave-monitoring-X.Y.Z.tgz` of a release of NEXUSWAVE-MONITORING with its signature.
 * The files of a release: `nexuswave-server-X.Y.Z.tgz`, `nexuswave-deploy-X.Y.Z.tgz` (the installer), `nexuswave-studio-X.Y.Z.tgz`, the signature of each package (`.tgz.sig.json`) and the `SHA256SUMS` of each repository.
 * The public key the packages are signed with (64 hexadecimal digits), taken from a place you trust, not from the download itself.
 
@@ -29,8 +30,10 @@ Without `--apply` (or with `--plan`) the installer checks the machine (versions,
 | `--cert FILE --key FILE` | a certificate of yours |
 | `--node PATH` | the node program to run with |
 | `--read-token` | also make a read token |
+| `--monitoring FILE` | also run NEXUSWAVE-MONITORING as a service (see below) |
+| `--no-backup` | install the daily backup without switching it on |
 | `--apply` | do it; without it nothing is changed |
-| `--rollback server` or `--rollback studio` | go back to the version that ran before (with `--apply`) |
+| `--rollback server`, `studio` or `monitoring` | go back to the version that ran before (with `--apply`) |
 | `--public-key HEX` | the key the packages are signed with; needed on the first installation, then the one kept in `maintenance.env` is used, and another one is refused |
 
 A second run keeps the settings and the certificate; options that write settings are reported as not applied.
@@ -44,7 +47,45 @@ sudo ./deploy/install.sh --rollback server           # says what it would do
 sudo ./deploy/install.sh --rollback server --apply
 ```
 
-It goes to the version recorded by the last upgrade, of the installer or of the update helper, and can be run again to return. Settings, accounts and data are not touched: back them up first with the `backup` command of NEXUSWAVE-TOOLS.
+It goes to the version recorded by the last upgrade, of the installer or of the update helper, and can be run again to return. Settings, accounts and data are not touched: take a backup first (below).
+
+## Monitoring service
+
+With `--monitoring` the installer unpacks the package in `/opt/nexuswave/monitoring` and runs it as `nexuswave-monitoring.service`, which reads the audio chain of the server and sends it the alarms. It makes the ingest token and the read token in `server.env` if there are none, and gives the service those two only, in `/opt/nexuswave/etc/monitoring.env` (root only, written again from `server.env` on every run). The events are kept in `/var/lib/nexuswave/monitoring`. A later run without `--monitoring` leaves the service as it is. Telemetry that nodes publish to a broker is not fed to it. It is not updated from Studio: run the installer with the newer package.
+
+```
+sudo ./deploy/install.sh --apply --server nexuswave-server-X.Y.Z.tgz --monitoring nexuswave-monitoring-X.Y.Z.tgz
+```
+
+## Backup and restore of the machine
+
+A timer of systemd (`nexuswave-backup.timer`, once a day, switched on by the first installation) writes `/opt/nexuswave/etc` and `/var/lib/nexuswave` to `/var/backups/nexuswave`, and the newest 14 are kept. The archives hold tokens, password digests and the key of the certificate, are **not encrypted** and are readable by root only. They stay on the same machine: copy them elsewhere to survive a failed disk. The folder and the number to keep are in `/opt/nexuswave/etc/backup.env`.
+
+```
+sudo /opt/nexuswave/tools/backup.sh                       # one now
+sudo /opt/nexuswave/tools/backup.sh list
+sudo /opt/nexuswave/tools/backup.sh verify FILE
+sudo /opt/nexuswave/tools/backup.sh restore FILE          # says what it would do
+sudo /opt/nexuswave/tools/backup.sh restore FILE --apply
+```
+
+A restore checks the whole archive first, stops the services, renames the folders that are there to `NAME.before-restore-TIME` (nothing is deleted; remove them by hand when no longer wanted), puts the copy in place and starts the services again. If the server does not answer, what was there is put back. To restore on a new machine, install first. `systemctl disable --now nexuswave-backup.timer` switches the daily backup off, and it stays off.
+
+## Firewall and updates of the system
+
+Both are **off** until asked for, and the installer never touches them. Without `--apply` only the plan is printed.
+
+```
+sudo /opt/nexuswave/tools/system.sh status
+sudo /opt/nexuswave/tools/system.sh firewall on --allow-from 192.168.1.0/24 --apply
+sudo /opt/nexuswave/tools/system.sh firewall off --apply
+sudo /opt/nexuswave/tools/system.sh updates on --apply     # needs: apt install unattended-upgrades
+sudo /opt/nexuswave/tools/system.sh updates off --apply
+```
+
+The firewall needs `nftables`. It lives in a table of its own and only turns away, from the HTTPS port of NEXUSWAVE, the addresses that are not listed with `--allow-from` (the machine itself always gets in). Every other port, SSH included, is left as it is, and no rule is made if SSH uses that port. It is loaded again at every start. The automatic updates are those of Debian (`unattended-upgrades`), once a day, and never restart the machine; `off` removes only what NEXUSWAVE wrote, and `status` says if the machine has them on by its own settings.
+
+The service, the backup, the restore, the firewall and the updates are tried by the `System settings rehearsal` workflow on an arm64 runner, in a Debian trixie container, seen from a second one; **not on the board**.
 
 ## What ends up where
 
@@ -54,14 +95,17 @@ It goes to the version recorded by the last upgrade, of the installer or of the 
 | `/opt/nexuswave/web`, `/opt/nexuswave/maintenance` | the HTTPS front and the update helper |
 | `/opt/nexuswave/etc` | `server.env`, `web.env`, `maintenance.env`, `tls/` |
 | `/var/lib/nexuswave` | nodes, accounts and the audit log ([ACCOUNTS.md](ACCOUNTS.md)) |
+| `/opt/nexuswave/monitoring`, `/opt/nexuswave/tools` | the monitoring service; `backup.sh` and `system.sh` |
+| `/var/backups/nexuswave` | the backups (root only) |
 
 | Service | Runs as | Listens on |
 |---|---|---|
 | `nexuswave-server` | the system user `nexuswave` | `127.0.0.1:18190` |
 | `nexuswave-web` | a temporary user of systemd | TCP 18543, HTTPS only |
 | `nexuswave-maintenance` | root | a local socket |
+| `nexuswave-monitoring` | the system user `nexuswave` | nothing: it only calls the server |
 
-Port 80 and 443 are not used, no firewall rule is made and no configuration of other software is touched.
+Port 80 and 443 are not used, the installer makes no firewall rule and no configuration of other software is touched.
 
 ## Certificate, sign in and tokens
 
@@ -102,12 +146,16 @@ A server whose settings hold an `mqtt://` address of another computer without `N
 ## Removing it
 
 ```
-sudo systemctl disable --now nexuswave-web nexuswave-maintenance nexuswave-server
-sudo rm /etc/systemd/system/nexuswave-{web,maintenance,server}.service
+sudo /opt/nexuswave/tools/system.sh firewall off --apply
+sudo /opt/nexuswave/tools/system.sh updates off --apply
+sudo systemctl disable --now nexuswave-backup.timer nexuswave-web nexuswave-maintenance nexuswave-server
+sudo systemctl disable --now nexuswave-monitoring            # if it was installed
+sudo rm /etc/systemd/system/nexuswave-{web,maintenance,server}.service /etc/systemd/system/nexuswave-backup.{service,timer}
+sudo rm -f /etc/systemd/system/nexuswave-monitoring.service
 sudo systemctl daemon-reload
 ```
 
-`/opt/nexuswave` and `/var/lib/nexuswave` keep the programs, settings and data.
+`/opt/nexuswave`, `/var/lib/nexuswave` and `/var/backups/nexuswave` keep the programs, settings and data.
 
 ## Packaging and signing a release
 

@@ -1,0 +1,10 @@
+# NEXUSWAVE - one backup of the settings and data (backup.sh), started by nexuswave-backup.timer.
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
+[Unit]
+Description=NEXUSWAVE backup
+
+[Service]
+Type=oneshot
+EnvironmentFile=-/opt/nexuswave/etc/backup.env
+ExecStart=/opt/nexuswave/tools/backup.sh create
+Nice=10

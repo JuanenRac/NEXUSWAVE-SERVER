@@ -35,7 +35,7 @@ test("a plan lists the checks, the steps and the settings, on ports of its own",
   assert.equal(refused.status, 1);
   assert.match(refused.stderr, /nothing was changed/);
   assert.match(install("--apply", "--plan", "--server", server).stderr, /do not go together/);
-  assert.match(install("--rollback", "all").stderr, /server or studio/);
+  assert.match(install("--rollback", "all").stderr, /server, studio or monitoring/);
   assert.match(install("--rollback", "server", "--server", server).stderr, /takes no package/);
   assert.ok(install("--plan", "--server", server, "--node", "/opt/node22/bin/node").stdout.includes("ExecStart=/opt/node22/bin/node dist/server.mjs"));
   assert.match(install("--plan", "--server", server, "--node", "/home/someone/node").stderr, /outside/);
@@ -46,4 +46,17 @@ test("a plan lists the checks, the steps and the settings, on ports of its own",
     assert.match(install("--plan", "--server", server, "--api-port", port).stderr, /belongs to other software/, port);
   }
   assert.match(install("--plan", "--server", join(root, "other.tgz")).stderr, /is named/);
+  // The backup is part of every installation; the firewall and the updates of the system are never touched by it.
+  assert.ok(plan.stdout.includes("enable --now nexuswave-backup.timer"));
+  assert.ok(plan.stdout.includes("firewall and updates of the system: not touched"));
+  assert.ok(!install("--plan", "--server", server, "--no-backup").stdout.includes("enable --now nexuswave-backup.timer"));
+  assert.ok(!plan.stdout.includes("nexuswave-monitoring.service"), "no monitoring unless a package is given");
+  const monitoring = join(root, "nexuswave-monitoring-1.2.3.tgz");
+  await writeFile(monitoring, tgz({ "src/nexuswave_monitoring/__main__.py": "" }));
+  const both = install("--plan", "--server", server, "--monitoring", monitoring);
+  assert.equal(both.status, 0, both.stderr);
+  for (const line of ["nexuswave-monitoring.service", "NEXUSWAVE_INGEST_TOKEN", "StateDirectory=nexuswave/monitoring"]) {
+    assert.ok(both.stdout.includes(line), line);
+  }
+  assert.ok(!existsSync("/opt/nexuswave"));
 });
