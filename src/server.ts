@@ -18,6 +18,8 @@ import { ChainFeed, connectChainFeed, noChain, simulatedChainFrom } from "./chai
 import { checkedHost, loadConfig, publicSettings } from "./config";
 import { readEnvelope } from "./contracts";
 import { attachEvents } from "./events";
+import { EmissionLog } from "./emission/log";
+import { HistoryControl } from "./history/settings";
 import { History } from "./history/store";
 import { FailureLimiter, RequestLimiter } from "./limiter";
 import { AlarmStore, parseAlarm } from "./monitoring/alarms";
@@ -52,12 +54,19 @@ const history = new History({
   maxPoints: config.historyMaxPoints,
   file: folder?.file("history.jsonl") ?? null,
 });
+// The hours chosen in Studio replace those of the settings; they are known before the file is read.
+const historyControl = new HistoryControl(history, folder, config.historyHours);
+await historyControl.restore();
 await history.load(Date.now());
 const alarms = new AlarmStore();
 if (folder !== null) alarms.restore(await folder.read("alarms.json"));
 // The audio automation exists only in the simulation; its schedule, override and history are kept with a data folder.
 const automation = config.simulateAutomation ? simulatedAutomation() : null;
 if (folder !== null) automation?.restore(await folder.read("automation.json"));
+// What was on air: the selections of the automation, one period after another.
+const emission = new EmissionLog(folder);
+await emission.load();
+if (automation !== null) emission.follow(automation);
 let writtenAutomation = 0;
 const saveAutomation = async (): Promise<void> => {
   if (folder === null || automation === null || automation.version === writtenAutomation) return;
@@ -85,12 +94,14 @@ const save = async (): Promise<void> => {
     writtenAlarms = alarmText;
   }
   await history.flush(Date.now());
+  await emission.save(Date.now());
 };
 /** Before the process ends: keeps what changed and waits for every write under way, the audit log included. */
 const close = async (code: number): Promise<void> => {
   try {
     await save();
     await history.flush(Date.now(), true);
+    await emission.save(Date.now(), true);
     await Promise.all([folder?.flush(), accounts.audit.flush()]);
   } catch (error) {
     console.error(error);
@@ -114,18 +125,17 @@ const redundancy = config.simulateChain ? simulatedRedundancy(switching) : noRed
 if (redundancy.simulated) setInterval(() => void redundancy.tick(), TICK_MS).unref();
 // The chain status is not a message: the history looks at it each second and takes what is new.
 const sampled = new Map<string, number>();
-if (config.historyHours > 0) {
-  setInterval(() => {
-    const now = Date.now();
-    const status = chainSource(now);
-    for (const node of status.nodes) {
-      if (sampled.get(node.node_id) === node.updated_ms) continue;
-      if (sampled.size >= 1024) sampled.clear();
-      sampled.set(node.node_id, node.updated_ms);
-      history.addChain(node, config.simulateChain || node.simulated === true, now);
-    }
-  }, 1000).unref();
-}
+setInterval(() => {
+  if (history.retentionHours === 0) return;
+  const now = Date.now();
+  const status = chainSource(now);
+  for (const node of status.nodes) {
+    if (sampled.get(node.node_id) === node.updated_ms) continue;
+    if (sampled.size >= 1024) sampled.clear();
+    sampled.set(node.node_id, node.updated_ms);
+    history.addChain(node, config.simulateChain || node.simulated === true, now);
+  }
+}, 1000).unref();
 const limiter = new FailureLimiter(config.authMaxFailures, config.authWindowMs);
 // One guard for the routes and the event socket, so that both count the same failed reads.
 const reads = new ReadGuard(
@@ -176,6 +186,8 @@ const server = createServer(createApp(registry, config.ingestToken, () => broadc
     backup: folder === null ? undefined : automationBackup(automation, folder),
   },
   history,
+  historyControl,
+  emission,
 ));
 broadcast = attachEvents(server, state, config.eventsMaxClients, reads, { recheck: config.eventsRecheck, ownHost: checkedHost(config) });
 trustProxy(server, config.trustedProxy);

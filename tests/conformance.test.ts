@@ -169,6 +169,9 @@ test("every operation of the contract succeeds with an answer of the declared sh
   await call("POST /api/v1/messages", { auth: INGEST, body: {} });
   await call("POST /api/v1/messages", { auth: INGEST, body: message("mpx-1", "audio.mpx.status", { node_id: "mpx-1", metrics: { pilot_percent: 9 }, simulated: true }, "3") });
   await call("GET /api/v1/history", { auth: READ });
+  await call("GET /api/v1/history-settings", { auth: READ });
+  await call("PUT /api/v1/history-settings", { auth: ADMIN, body: { retention_hours: 12 } });
+  assert.equal((await call("PUT /api/v1/history-settings", { auth: ADMIN, body: { retention_hours: 10_000 } })).status, 400);
   await call("GET /api/v1/history/{node_id}", { auth: READ, params: { node_id: "mpx-1" } });
   assert.equal((await call("GET /api/v1/history/{node_id}", { auth: READ, params: { node_id: "mpx-1" }, query: "?max_points=1" })).status, 400);
   assert.equal((await call("GET /api/v1/history/{node_id}", { auth: READ })).status, 404);
@@ -208,6 +211,8 @@ test("every operation of the contract succeeds with an answer of the declared sh
   assert.equal((await call("POST /api/v1/automation/override", { auth: admin, body: { source: "none", profile: "day" } })).status, 400);
   assert.equal((await call("POST /api/v1/automation/release", { auth: admin })).body.mode, "automatic");
   assert.ok((await call("GET /api/v1/automation/history", { auth: READ })).body.events.length >= 3);
+  assert.equal((await call("GET /api/v1/emission", { auth: READ })).body.available, true);
+  assert.equal((await call("GET /api/v1/emission", { auth: READ, query: "?limit=0" })).status, 400);
 
   await call("GET /api/v1/users", { auth: admin });
   await call("PATCH /api/v1/users/{name}", { auth: admin, params: { name: "observer-1" }, body: { role: "observer" } });

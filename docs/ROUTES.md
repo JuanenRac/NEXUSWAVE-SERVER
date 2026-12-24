@@ -8,6 +8,9 @@
 | GET | `/api/v1/chain` | anyone who reaches the server, bearer `NEXUSWAVE_READ_TOKEN` when it is set; simulated values with `NEXUSWAVE_SIMULATE_CHAIN=1`, otherwise the last status that each node published to `nexuswave/<node>/chain` over MQTT (an empty list without a broker) |
 | GET | `/api/v1/history` | anyone who reaches the server; bearer `NEXUSWAVE_READ_TOKEN` when it is set: the series of readings the server keeps ([ENVIRONMENT.md](ENVIRONMENT.md#history-of-readings)) |
 | GET | `/api/v1/history/{node_id}` | as above: the points of one node; `from_ms`, `to_ms` (the last hour when absent) and `max_points` (300) |
+| GET | `/api/v1/history-settings` | as above: the hours the history is kept and the most that can be chosen |
+| PUT | `/api/v1/history-settings` | administrator or technician: `retention_hours`, from 0 (off) to that most ([ENVIRONMENT.md](ENVIRONMENT.md#history-of-readings)) |
+| GET | `/api/v1/emission` | anyone who reaches the server; bearer `NEXUSWAVE_READ_TOKEN` when it is set: the emission log ([AUTOMATION.md](AUTOMATION.md#emission-log)); `from_ms`, `to_ms`, `limit` (200) |
 | POST | `/api/v1/messages` | bearer `NEXUSWAVE_INGEST_TOKEN`; after too many failed tokens an address gets `429` with `Retry-After` |
 | GET | `/api/v1/update` | administrator or technician; installed versions, what is staged, the job and the history; `{"enabled":false}` while updating is off |
 | POST | `/api/v1/update/check` | administrator or technician; downloads and verifies the newest GitHub release of `server` or `studio` and answers a plan; installs nothing |

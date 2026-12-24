@@ -4,7 +4,7 @@
 // A point keeps the lowest, the mean and the highest reading of one step. Points older than the retention are dropped. With a
 // data folder the closed points are appended to one file, rewritten only when most of it is out of date.
 
-import { appendFile, readFile, rename, writeFile } from "node:fs/promises";
+import { appendFile, readFile, rename, stat, writeFile } from "node:fs/promises";
 import type { ChainNode } from "../chain";
 import type { Envelope } from "../contracts";
 
@@ -72,13 +72,15 @@ function position(buckets: Bucket[], t: number): number {
 }
 
 export class History {
-  readonly retentionHours: number;
+  retentionHours: number;
   readonly stepS: number;
-  private readonly maxPoints: number;
+  readonly maxPoints: number;
   private readonly file: string | null;
   private readonly series = new Map<string, Series>();
   private total = 0;
   private lines = 0;
+  /** The file holds points that are no longer kept: the next write replaces it. */
+  private stale = false;
   private work: Promise<unknown> = Promise.resolve();
 
   constructor({ retentionHours = 24, stepS = 10, maxPoints = 1_000_000, file = null }: HistoryOptions = {}) {
@@ -86,6 +88,30 @@ export class History {
     this.stepS = stepS;
     this.maxPoints = maxPoints;
     this.file = file;
+  }
+
+  get seriesCount(): number {
+    return this.series.size;
+  }
+
+  /** Bytes of the file of the history; 0 without one. */
+  async size(): Promise<number> {
+    if (this.file === null) return 0;
+    try {
+      return (await stat(this.file)).size;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return 0;
+      throw error;
+    }
+  }
+
+  /** Another retention: what is older goes now, and from the file at once. */
+  setRetention(hours: number, nowMs: number): Promise<void> {
+    const shorter = hours < this.retentionHours;
+    this.retentionHours = hours;
+    if (!shorter) return Promise.resolve();
+    this.stale = true;
+    return this.flush(nowMs);
   }
 
   /** Takes a telemetry message of a node; anything else, or one that does not agree with its source, is left. */
@@ -164,6 +190,10 @@ export class History {
 
   /** Drops what is older than the retention, and the series that are left empty. */
   private prune(nowMs: number): void {
+    if (this.retentionHours === 0) {
+      this.series.clear();
+      this.total = 0;
+    }
     for (const [key, item] of this.series) {
       this.expire(item, nowMs);
       if (item.buckets.length === 0) this.series.delete(key);
@@ -265,9 +295,9 @@ export class History {
   }
 
   private async write(nowMs: number, all: boolean): Promise<void> {
-    if (this.file === null || this.retentionHours === 0) return;
+    if (this.file === null || (this.retentionHours === 0 && !this.stale)) return;
     this.prune(nowMs);
-    const rewrite = this.lines > 2 * this.total + 1000;
+    const rewrite = this.stale || this.lines > 2 * this.total + 1000;
     const rows: string[] = [];
     const written: Bucket[] = [];
     for (const item of this.series.values()) {
@@ -287,6 +317,7 @@ export class History {
         await writeFile(next, text, { mode: 0o600, flush: true });
         await rename(next, this.file);
         this.lines = rows.length;
+        this.stale = false;
       } else if (text !== "") {
         await appendFile(this.file, text, { mode: 0o600 });
         this.lines += rows.length;

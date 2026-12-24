@@ -68,6 +68,8 @@ export class Automation {
   private last: Selection | null = null;
   /** Grows when something that is kept changes. */
   version = 0;
+  /** Told what is selected each time the rules are applied, with who did it when a person did. */
+  onSelection: (selection: Selection, nowMs: number, by?: string) => void = () => {};
 
   constructor(
     readonly simulated: boolean,
@@ -195,6 +197,7 @@ export class Automation {
       this.last = selection;
       this.record(nowMs, "change", selection);
     }
+    this.onSelection(selection, nowMs, selection.reason === "manual" ? this.override?.by : undefined);
     return selection;
   }
 
