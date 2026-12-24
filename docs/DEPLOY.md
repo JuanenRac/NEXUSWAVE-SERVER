@@ -27,6 +27,15 @@ sudo python3 "$d/deploy/update.py" --rollback --apply   # back to the version be
 sudo python3 "$d/deploy/update.py" --check              # only check, changes nothing
 ```
 
+### Web page of the monitoring service (off unless asked for)
+
+```bash
+sudo python3 "$d/deploy/update.py" --monitoring-web --apply      # on
+sudo python3 "$d/deploy/update.py" --no-monitoring-web --apply   # off
+```
+
+It needs NEXUSWAVE-MONITORING installed by the command above (a signed release). The page listens on port 18195, always over HTTPS, where Studio listens: this machine only, or the network after `--lan` (from another computer with a tunnel otherwise: `ssh -L 18195:127.0.0.1:18195 user@machine`). It has a self-signed certificate of its own, with the names of the one of Studio; the browser asks once. The certificate and its key are in `/opt/nexuswave/etc/monitoring-web`, readable by root only, and systemd hands the service a copy; to use yours, replace `server.crt` and `server.key` there and run the command again. Sign in with the account of NEXUSWAVE-SERVER. A key that only reads is made for when the server does not answer (and for a version of the service without accounts): `sudo sed -n 's/^NEXUSWAVE_MONITORING_READ_TOKEN=//p' /opt/nexuswave/etc/monitoring-web/keys.env`. It stays on across updates; `--check` looks at it. The firewall of `system.sh` does not cover this port.
+
 ### Plain HTTP for the screen (off unless asked for)
 
 NEXUSWAVE-HMI-LOCAL speaks plain HTTP only. To let it connect:
