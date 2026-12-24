@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Reading of RDS sources hardened: the connection goes to the address that was checked, the element named in an XML source is searched as plain text, and a file path is checked to stay inside the configured folder.
 - Live texts of the RDS of a node (`docs/RDS_LIVE.md`): names (PS) and RadioTexts in turn with the time, the day and the frequency, data from MQTT, an HTTP address, the metadata of a stream, a file or a webhook, a weekly timetable with exceptions by date, messages by the clock and a preview of any moment. Every part can be switched off; off for every node until turned on. It never switches RF on, and no source changes TA, TP or PTY.
 ### Added
 
