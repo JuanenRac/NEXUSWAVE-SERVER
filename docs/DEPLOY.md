@@ -27,6 +27,17 @@ sudo python3 "$d/deploy/update.py" --rollback --apply   # back to the version be
 sudo python3 "$d/deploy/update.py" --check              # only check, changes nothing
 ```
 
+### Plain HTTP for the screen (off unless asked for)
+
+NEXUSWAVE-HMI-LOCAL speaks plain HTTP only. To let it connect:
+
+```
+sudo python3 "$d/deploy/update.py" --screen-http --apply      # on
+sudo python3 "$d/deploy/update.py" --no-screen-http --apply   # off
+```
+
+It adds the service `nexuswave-screen-http` on port 18544. It answers only addresses of the local network, only the routes the screen uses (the reads of its pages, signing in and out, acknowledging an alarm and orders to a node; no accounts, no Studio) and refuses requests sent by web pages. If there is no read token it makes one. **The read token and the password of whoever signs in on the screen travel in clear**: use it only on a trusted network and turn it off when it is not needed. The firewall of `system.sh` does not cover this port. It stays on across updates. On the screen give the address of the machine, port 18544 and the read token (`sudo sed -n 's/^NEXUSWAVE_READ_TOKEN=//p' /opt/nexuswave/etc/server.env`).
+
 NEXUSWAVE-MONITORING is added when its release is signed and the installer of the server release can run it. The steps below do the same by hand.
 
 ## Steps
@@ -167,6 +178,7 @@ sudo /opt/nexuswave/tools/system.sh firewall off --apply
 sudo /opt/nexuswave/tools/system.sh updates off --apply
 sudo systemctl disable --now nexuswave-backup.timer nexuswave-web nexuswave-maintenance nexuswave-server
 sudo systemctl disable --now nexuswave-monitoring            # if it was installed
+sudo python3 deploy/update.py --no-screen-http --apply      # if the screen service was installed
 sudo rm /etc/systemd/system/nexuswave-{web,maintenance,server}.service /etc/systemd/system/nexuswave-backup.{service,timer}
 sudo rm -f /etc/systemd/system/nexuswave-monitoring.service
 sudo systemctl daemon-reload

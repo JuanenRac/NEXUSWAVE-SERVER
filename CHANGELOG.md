@@ -4,6 +4,7 @@
 
 ### Added
 
+- `deploy/update.py --screen-http`: plain HTTP for NEXUSWAVE-HMI-LOCAL, which does not speak HTTPS. Off unless asked for; port 18544, local network addresses only, only the routes the screen uses, requests of web pages refused; a read token is made if there is none, and it travels in clear. `--no-screen-http` removes it. Rehearsed in a container, not with a screen.
 - `deploy/update.py`: one command that installs NEXUSWAVE, or updates what is installed, with the latest published releases, checks the services, ports, HTTPS and Studio afterwards, and goes back with `--rollback`. A new rehearsal (arm64 container, not the board) installs from a clean machine and updates an older installation with it.
 
 - Installer: `--monitoring` runs NEXUSWAVE-MONITORING as a service (`nexuswave-monitoring.service`) with the ingest and read tokens only, with upgrade and `--rollback monitoring`; the signing tools take its package.

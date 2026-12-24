@@ -45,7 +45,36 @@ if [ "${1:-}" = clean ]; then
   if $update --rollback --apply; then die "a way back without a previous version"; fi
   $update --check
   /usr/bin/node -v | grep -q '^v20\.' || die "the Node.js of the system changed"
-  echo "REHEARSAL=PASS (clean installation of the published releases)"
+
+  step "plain HTTP for the screen: off until asked for"
+  screen=http://127.0.0.1:18544
+  code() { curl -s -o /dev/null -w '%{http_code}' "$@" || true; }
+  is "$(code $screen/healthz)" 000 "the screen port before asking"
+  $update --screen-http
+  is "$(code $screen/healthz)" 000 "the screen port after a plan"
+  $update --screen-http --apply | tee /root/screen.log
+  token="$(sed -n 's/^NEXUSWAVE_READ_TOKEN=//p' /opt/nexuswave/etc/server.env)"
+  [ -n "$token" ] || die "no read token was made"
+  if grep -qF "$token" /root/screen.log; then die "the read token was printed"; fi
+  bearer="authorization: Bearer $token"
+  for path in info chain nodes alarms; do is "$(code -H "$bearer" $screen/api/v1/$path)" 200 "screen reads $path"; done
+  is "$(code $screen/api/v1/chain)" 401 "reading without the token"
+  for path in /api/v1/users /api/v1/audit /api/v1/backup / /api/v1/chain/../users; do
+    is "$(code --path-as-is -H "$bearer" "$screen$path")" 404 "route not used by the screen: $path"
+  done
+  is "$(code -H "$bearer" -H 'origin: http://example.net' $screen/api/v1/chain)" 403 "a web page"
+  session="$(curl -fsS -H 'content-type: application/json' -d "{\"name\":\"rehearsal\",\"password\":\"$password\"}" $screen/api/v1/login | jq -er .token)"
+  is "$(code -H "authorization: Bearer $session" $screen/api/v1/commands)" 200 "orders of a signed in person"
+  # An address that is not of a local network, put on the loopback interface for this check only.
+  ip addr add 203.0.113.5/32 dev lo
+  is "$(code --interface 203.0.113.5 -H "$bearer" http://203.0.113.5:18544/api/v1/chain)" 403 "an address outside the local network"
+  ip addr del 203.0.113.5/32 dev lo
+  $update --lan --apply
+  is "$(code -H "$bearer" $screen/api/v1/chain)" 200 "the screen service stays across an update"
+  $update --no-screen-http --apply
+  is "$(code $screen/healthz)" 000 "the screen port after turning it off"
+  sign_in
+  echo "REHEARSAL=PASS (clean installation of the published releases, plain HTTP for the screen)"
   exit 0
 fi
 
