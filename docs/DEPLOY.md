@@ -12,6 +12,23 @@
 
 **The releases 0.0.2 are not signed.** The installer refuses them, as it refuses every package without a valid signature; there is no option to skip the check.
 
+## One command
+
+On the machine (needs `git`, `python3`, `openssl` and the network). It installs, or updates what is installed, with the latest published releases; without Node.js 22 it brings its own into `/opt/nexuswave` and leaves the one of the system alone.
+
+```
+d=$(mktemp -d) && git clone -q --depth 1 https://github.com/JuanenRac/NEXUSWAVE-SERVER.git "$d" && sudo python3 "$d/deploy/update.py" --lan --apply
+```
+
+Without `--apply` it only prints the plan. `--lan` opens HTTPS (port 18543) to the network on a first installation. After the change it checks the services, the ports, HTTPS with the certificate of the machine and Studio, and ends with `CHECK=PASS` or `CHECK=FAIL`. With the same file:
+
+```
+sudo python3 "$d/deploy/update.py" --rollback --apply   # back to the version before
+sudo python3 "$d/deploy/update.py" --check              # only check, changes nothing
+```
+
+NEXUSWAVE-MONITORING is added when its release is signed and the installer of the server release can run it. The steps below do the same by hand.
+
 ## Steps
 
 ```

@@ -1,0 +1,308 @@
+#!/usr/bin/env python3
+# NEXUSWAVE - installs or updates with the latest published releases, checks the result and goes back.
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
+"""One command for a Linux machine with systemd (the compute module):
+
+    sudo python3 deploy/update.py --lan --apply        # install, or update what is installed
+    sudo python3 deploy/update.py --rollback --apply   # back to the version before
+    sudo python3 deploy/update.py --check              # only look at what is installed (changes nothing)
+
+Without --apply it downloads and prints the plan and changes nothing on the machine. It takes the server, its installer and
+Studio from their latest releases, not from the main branch, and NEXUSWAVE-MONITORING when its release is signed and the
+installer can run it. Without Node.js 22 on the machine it brings its own into /opt/nexuswave (checked against
+SHASUMS256.txt); the one of the system is left alone. The installer of the release does the work: it verifies each
+signature with the key below and puts the previous version back when the new one does not answer. After --apply the
+checks run by themselves. Nothing here can make the equipment transmit.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import platform
+import re
+import shutil
+import ssl
+import subprocess
+import sys
+import tarfile
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+OWNER = "JuanenRac"
+# The public key of the signed NEXUSWAVE releases.
+PUBLIC_KEY = "a777a12723994e0d2f83a29465e18007fc63d88770dbc5220d1c3d52654f7da6"
+NODE_BASE = "https://nodejs.org/dist/latest-v22.x"
+PREFIX = Path("/opt/nexuswave")
+UNITS = Path("/etc/systemd/system")
+API_PORT = 18190
+HTTPS_PORT = 18543
+
+
+class Stop(Exception):
+    pass
+
+
+def say(text: str) -> None:
+    print(f"[nexuswave] {text}", flush=True)
+
+
+def fetch(url: str) -> bytes:
+    headers = {"User-Agent": "nexuswave-update"}
+    token = os.environ.get("GITHUB_TOKEN")
+    if token and url.startswith("https://api.github.com/"):
+        headers["Authorization"] = f"Bearer {token}"
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=120) as answer:
+            return answer.read()
+    except (urllib.error.URLError, OSError) as error:
+        raise Stop(f"cannot download {url}: {error}") from error
+
+
+def latest(repository: str) -> tuple[str, dict[str, str]]:
+    """(version, {asset name: address}) of the latest release."""
+    data = json.loads(fetch(f"https://api.github.com/repos/{OWNER}/{repository}/releases/latest"))
+    tag = str(data["tag_name"])
+    if not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", tag):
+        raise Stop(f"{repository}: unexpected tag {tag!r}")
+    return tag[1:], {asset["name"]: asset["browser_download_url"] for asset in data["assets"]}
+
+
+def download(url: str, target: Path) -> None:
+    part = target.with_name(target.name + ".part")
+    part.write_bytes(fetch(url))
+    part.replace(target)
+
+
+def get_release(work: Path, repository: str, names: list[str]) -> tuple[str, Path]:
+    """The named files of the latest release, in a folder of their own (every repository calls its sums SHA256SUMS)."""
+    version, assets = latest(repository)
+    folder = work / f"{repository.lower()}-{version}"
+    folder.mkdir(parents=True, exist_ok=True)
+    for name in (name.format(version=version) for name in names):
+        if name not in assets:
+            raise Stop(f"the release {version} of {repository} has no {name}")
+        download(assets[name], folder / name)
+    say(f"{repository} {version} downloaded")
+    return version, folder
+
+
+def package_names(component: str) -> list[str]:
+    name = f"nexuswave-{component}-{{version}}.tgz"
+    return [name, name + ".sig.json", "SHA256SUMS"]
+
+
+def get_server(work: Path) -> tuple[Path, Path]:
+    """(the server package, the installer of the same release)."""
+    version, folder = get_release(work, "NEXUSWAVE-SERVER", package_names("server") + ["nexuswave-deploy-{version}.tgz"])
+    archive = folder / f"nexuswave-deploy-{version}.tgz"
+    sums = (folder / "SHA256SUMS").read_text(encoding="ascii")
+    if f"{hashlib.sha256(archive.read_bytes()).hexdigest()}  {archive.name}" not in sums.splitlines():
+        raise Stop(f"{archive.name} does not match SHA256SUMS")
+    installer = folder / "installer"
+    shutil.rmtree(installer, ignore_errors=True)
+    with tarfile.open(archive) as tar:
+        tar.extractall(installer, filter="data")
+    return folder / f"nexuswave-server-{version}.tgz", installer / "deploy" / "install.sh"
+
+
+def node_major(program: str) -> int:
+    try:
+        done = subprocess.run([program, "--version"], capture_output=True, text=True, check=False)
+    except OSError:
+        return 0
+    match = re.match(r"v([0-9]+)\.", done.stdout)
+    return int(match.group(1)) if match else 0
+
+
+def get_node(work: Path, into: Path) -> Path:
+    """The latest official Node.js 22 for this processor, unpacked under `into`; returns its node program."""
+    machine = {"aarch64": "arm64", "x86_64": "x64"}.get(platform.machine())
+    if machine is None:
+        raise Stop(f"no Node.js for {platform.machine()}")
+    sums = fetch(f"{NODE_BASE}/SHASUMS256.txt").decode("ascii")
+    match = re.search(rf"^([0-9a-f]{{64}})  (node-v22\.[0-9.]+-linux-{machine})\.tar\.xz$", sums, flags=re.MULTILINE)
+    if match is None:
+        raise Stop("SHASUMS256.txt of Node.js 22 names no archive for this machine")
+    digest, name = match.groups()
+    target = into / name
+    if not (target / "bin" / "node").is_file():
+        archive = work / f"{name}.tar.xz"
+        if not archive.is_file() or hashlib.sha256(archive.read_bytes()).hexdigest() != digest:
+            say(f"downloading {archive.name}")
+            download(f"{NODE_BASE}/{archive.name}", archive)
+        if hashlib.sha256(archive.read_bytes()).hexdigest() != digest:
+            raise Stop(f"{archive.name} does not match SHASUMS256.txt")
+        into.mkdir(parents=True, exist_ok=True)
+        with tarfile.open(archive) as tar:
+            tar.extractall(into, filter="data")
+    return target / "bin" / "node"
+
+
+def node_arguments(work: Path, apply: bool) -> list[str]:
+    """Nothing when the installer finds a usable node by itself, else --node with one of NEXUSWAVE alone."""
+    if (UNITS / "nexuswave-server.service").is_file() or node_major("/usr/bin/node") >= 22:
+        return []
+    # A plan unpacks it beside the downloads, so that nothing of the machine changes.
+    return ["--node", str(get_node(work, PREFIX / "runtime" if apply else work / "runtime"))]
+
+
+# ---------------------------------------------------------------- checks
+def answer(url: str, context: ssl.SSLContext | None = None) -> tuple[int, bytes]:
+    try:
+        with urllib.request.urlopen(url, timeout=5, context=context) as response:
+            return response.status, response.read(200_000)
+    except urllib.error.HTTPError as error:
+        return error.code, b""
+    except (OSError, ValueError):
+        return 0, b""
+
+
+def certificate_der(pem: str) -> bytes | None:
+    found = re.search(r"-----BEGIN CERTIFICATE-----.+?-----END CERTIFICATE-----", pem, flags=re.DOTALL)
+    try:
+        return ssl.PEM_cert_to_DER_cert(found.group(0)) if found else None
+    except ValueError:
+        return None
+
+
+def read(path: Path) -> str:
+    try:
+        return path.read_text(encoding="utf-8")
+    except OSError:
+        return ""
+
+
+def setting(name: str, key: str, default: str) -> str:
+    found = re.search(rf"^{key}=(.*)$", read(PREFIX / "etc" / name), flags=re.MULTILINE)
+    return found.group(1).strip() if found and found.group(1).strip() else default
+
+
+def running(component: str) -> str:
+    link = PREFIX / component / "current"
+    return Path(os.readlink(link)).name if link.is_symlink() else ""
+
+
+def checks() -> list[tuple[bool, str]]:
+    results: list[tuple[bool, str]] = []
+
+    def add(good: bool, text: str) -> None:
+        results.append((good, text))
+
+    server = running("server")
+    if not server:
+        return [(False, f"NEXUSWAVE is not installed here ({PREFIX}/server/current)")]
+    add(True, "installed: " + ", ".join(f"{name} {running(name)}" for name in ("server", "studio", "monitoring") if running(name)))
+    for name in ("server", "web", "maintenance", "monitoring"):
+        if (UNITS / f"nexuswave-{name}.service").is_file():
+            state = subprocess.run(["systemctl", "is-active", f"nexuswave-{name}.service"], capture_output=True, text=True, check=False)
+            add(state.stdout.strip() == "active", f"service nexuswave-{name}: {state.stdout.strip() or 'unknown'}")
+    api = int(setting("server.env", "NEXUSWAVE_PORT", str(API_PORT)))
+    port = int(setting("web.env", "NEXUSWAVE_WEB_PORT", str(HTTPS_PORT)))
+    host = setting("web.env", "NEXUSWAVE_WEB_HOST", "127.0.0.1")
+    local = "127.0.0.1" if host == "0.0.0.0" else host
+    status, _ = answer(f"http://127.0.0.1:{api}/healthz")
+    add(status == 200, f"server on 127.0.0.1:{api}: {status or 'no answer'}")
+    context = ssl.create_default_context()
+    context.check_hostname = False
+    context.verify_mode = ssl.CERT_NONE  # the certificate is compared with the file below
+    base = f"https://{local}:{port}"
+    status, _ = answer(f"{base}/healthz", context)
+    add(status == 200, f"HTTPS on {host}:{port}: {status or 'no answer'}")
+    try:
+        served = certificate_der(ssl.get_server_certificate((local, port), timeout=5))
+    except (OSError, ValueError):
+        served = None
+    add(served is not None and served == certificate_der(read(PREFIX / "etc" / "tls" / "server.crt")),
+        "HTTPS presents the certificate of this machine")
+    if running("studio"):
+        status, body = answer(f"{base}/", context)
+        add(status == 200 and b"<!doctype html" in body.lower(), f"Studio answers: {status or 'no answer'}")
+    status, _ = answer(f"{base}/api/v1/nodes", context)
+    add(status == 401, f"reading without signing in is refused: {status or 'no answer'}")
+    if host.startswith("127."):
+        add(True, "note: HTTPS listens on this machine only (--lan on the first installation opens it to the network)")
+    return results
+
+
+def check_and_report() -> bool:
+    results = checks()
+    for good, text in results:
+        say(f"{'ok  ' if good else 'FAIL'} {text}")
+    failed = sum(1 for good, _ in results if not good)
+    say(f"CHECK=FAIL ({failed})" if failed else "CHECK=PASS")
+    return failed == 0
+
+
+def rollback(installer: Path, apply: bool) -> int:
+    """Every component that has a version to go back to; it is an error when none has."""
+    done = 0
+    for component in ("server", "studio", "monitoring"):
+        if running(component):
+            command = ["bash", str(installer), "--rollback", component] + (["--apply"] if apply else [])
+            done += subprocess.run(command, check=False).returncode == 0
+    if not done:
+        say("there is no version to go back to")
+        return 1
+    return 0
+
+
+def parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(description="Install or update NEXUSWAVE from the latest releases. Without --apply nothing is changed.")
+    p.add_argument("--apply", action="store_true", help="do it (needs root)")
+    mode = p.add_mutually_exclusive_group()
+    mode.add_argument("--rollback", action="store_true", help="go back to the version that ran before")
+    mode.add_argument("--check", action="store_true", help="only check what is installed")
+    p.add_argument("--lan", action="store_true", help="HTTPS answers the network (first installation)")
+    p.add_argument("--name", action="append", default=[], help="one more name or address for the certificate (first installation)")
+    p.add_argument("--work", help="folder for the downloads")
+    return p
+
+
+def main(arguments: list[str] | None = None) -> int:
+    options = parser().parse_args(arguments)
+    try:
+        root = hasattr(os, "geteuid") and os.geteuid() == 0
+        if (options.apply or options.check) and not root:
+            raise Stop("--apply and --check need root: run it with sudo")
+        if options.check:
+            return 0 if check_and_report() else 1
+        # Not under /home or /root: the installer refuses a node program there.
+        work = Path(options.work or ("/var/cache/nexuswave-install" if root else f"/var/tmp/nexuswave-install-{os.getuid()}"))
+        work.mkdir(parents=True, exist_ok=True, mode=0o755)
+        os.umask(0o022)
+        server, installer = get_server(work)
+        if options.rollback:
+            code = rollback(installer, options.apply)
+            if code == 0 and options.apply:
+                return 0 if check_and_report() else 1
+            return code
+        _, studio = get_release(work, "NEXUSWAVE-STUDIO", package_names("studio"))
+        command = ["bash", str(installer), "--public-key", PUBLIC_KEY, "--server", str(server),
+                   "--studio", str(next(studio.glob("nexuswave-studio-*.tgz")))]
+        if "--monitoring)" in installer.read_text(encoding="utf-8"):
+            version, assets = latest("NEXUSWAVE-MONITORING")
+            if f"nexuswave-monitoring-{version}.tgz.sig.json" in assets:
+                _, monitoring = get_release(work, "NEXUSWAVE-MONITORING", package_names("monitoring"))
+                command += ["--monitoring", str(monitoring / f"nexuswave-monitoring-{version}.tgz")]
+            else:
+                say(f"NEXUSWAVE-MONITORING {version} is not signed: it is not installed")
+        else:
+            say("the installer of this release does not run NEXUSWAVE-MONITORING: it is not installed")
+        command += node_arguments(work, options.apply)
+        if not (PREFIX / "etc" / "server.env").exists():
+            command += ["--lan"] if options.lan else []
+            command += [item for name in options.name for item in ("--name", name)]
+        code = subprocess.run(command + (["--apply"] if options.apply else []), check=False).returncode
+        if code != 0 or not options.apply:
+            return code
+        return 0 if check_and_report() else 1
+    except (Stop, OSError, tarfile.TarError) as error:
+        print(f"[nexuswave] ERROR: {error}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
