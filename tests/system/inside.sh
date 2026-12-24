@@ -25,7 +25,7 @@ alarms() { call -H "authorization: Bearer $(sed -n 's/^NEXUSWAVE_READ_TOKEN=//p'
 accounts() { get users | jq -c '[.users[].name] | sort'; }
 add_account() {
   call -H "authorization: Bearer $(admin)" -H 'content-type: application/json' \
-    -d "{\"name\":\"$1\",\"role\":\"operator\",\"password\":\"$password\"}" "$url/api/v1/users" >/dev/null
+    -d "{\"name\":\"$1\",\"role\":\"admin\",\"password\":\"$password\"}" "$url/api/v1/users" >/dev/null
 }
 running() { basename "$(readlink "/opt/nexuswave/$1/current")"; }
 install() { # folder of packages, more options
