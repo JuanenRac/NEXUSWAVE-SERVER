@@ -5,6 +5,7 @@
 ### Added
 
 - History of the readings of the nodes: telemetry and chain status are kept by node and metric with the lowest, mean and highest value of each step, and read with `GET /api/v1/history` and `/api/v1/history/{node_id}`; simulated readings keep their mark. On by default for 24 hours in steps of 10 seconds (`NEXUSWAVE_HISTORY_HOURS`, `_STEP_S`, `_MAX_POINTS`), kept in the data folder. Tried with made-up readings and the simulated chain; not with a node on a board.
+- README (eight languages): the history of the readings of the nodes and the number of automated tests.
 
 ## [0.0.4] - Monitoring service, backups and firewall in the installer
 
