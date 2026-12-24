@@ -20,12 +20,13 @@ import { readEnvelope } from "./contracts";
 import { attachEvents } from "./events";
 import { EmissionLog } from "./emission/log";
 import { PowerSchedules } from "./power/routes";
+import { SilenceLog } from "./emission/silence";
 import { RdsLive } from "./rds/live";
 import { HistoryControl } from "./history/settings";
 import { History } from "./history/store";
 import { FailureLimiter, RequestLimiter } from "./limiter";
 import { AlarmStore, parseAlarm } from "./monitoring/alarms";
-import { CommandCenter, DEFAULT_TIMEOUT_MS, RDS_APPLY } from "./monitoring/commands";
+import { CommandCenter, DEFAULT_TIMEOUT_MS, POWER_SET, RDS_APPLY } from "./monitoring/commands";
 import { redundancyConfig } from "./redundancy/controller";
 import { noRedundancy, simulatedRedundancy, TICK_MS } from "./redundancy/source";
 import { NodeRegistry, parseNodes } from "./registry";
@@ -69,6 +70,9 @@ if (folder !== null) automation?.restore(await folder.read("automation.json"));
 const emission = new EmissionLog(folder);
 await emission.load();
 if (automation !== null) emission.follow(automation);
+// The silence the nodes report, from their alarms and from the meters of the chain.
+const silence = new SilenceLog(folder);
+await silence.load();
 let writtenAutomation = 0;
 const saveAutomation = async (): Promise<void> => {
   if (folder === null || automation === null || automation.version === writtenAutomation) return;
@@ -104,6 +108,7 @@ const close = async (code: number): Promise<void> => {
     await save();
     await history.flush(Date.now(), true);
     await emission.save(Date.now(), true);
+    await silence.save(Date.now(), true);
     await Promise.all([folder?.flush(), accounts.audit.flush()]);
   } catch (error) {
     console.error(error);
@@ -180,10 +185,19 @@ const rdsLive = new RdsLive({
 });
 await rdsLive.load();
 setInterval(() => void rdsLive.tick(Date.now()).catch((error: unknown) => console.error(error)), 1000).unref();
-// The power timetables: off until somebody turns one on. No order goes to a node.
-const power = new PowerSchedules(folder);
+// The power timetables: off until somebody turns one on, and an order goes to a node only with `send` on.
+const power = new PowerSchedules(folder, {
+  send: (nodeId, powerW, nowMs) => commands.send(nodeId, POWER_SET, { power_w: powerW }, DEFAULT_TIMEOUT_MS, "power-timetable", nowMs),
+  command: (requestId, nowMs) => commands.list(nowMs).find((item) => item.request_id === requestId),
+  online: (nodeId, nowMs) => registry.list(nowMs).some((node) => node.node_id === nodeId && node.online),
+  critical: (nodeId) => alarms.list().active.some((alarm) => alarm.node_id === nodeId && alarm.severity === "critical"),
+});
 await power.load();
 setInterval(() => power.tick(Date.now()), 1000).unref();
+setInterval(() => {
+  silence.chain(chainSource(Date.now()).nodes, Date.now());
+  void silence.save(Date.now()).catch((error: unknown) => console.error(error));
+}, 1000).unref();
 const system = {
   dataDir: config.dataDir,
   logbook,
@@ -213,6 +227,7 @@ const server = createServer(createApp(registry, config.ingestToken, () => broadc
   emission,
   rdsLive,
   power,
+  silence,
 ));
 broadcast = attachEvents(server, state, config.eventsMaxClients, reads, { recheck: config.eventsRecheck, ownHost: checkedHost(config) });
 trustProxy(server, config.trustedProxy);
@@ -239,8 +254,12 @@ if (config.mqttUrl !== null) {
     const alarm = message.msg_type === "node.alarm.event" ? parseAlarm(message) : null;
     if (message.msg_type === "node.alarm.event" && alarm === null) return;
     if (!registry.record(message, Date.now())) return;
-    if (alarm !== null) alarms.apply(alarm, Date.now());
+    if (alarm !== null) {
+      alarms.apply(alarm, Date.now());
+      silence.alarm(alarm, Date.now());
+    }
     commands.reply(message, Date.now());
+    if (!packet.retain) power.addMessage(message, Date.now());
     // A retained message is the past: it is not a reading of now.
     if (!packet.retain) history.addMessage(message, Date.now());
     broadcast();

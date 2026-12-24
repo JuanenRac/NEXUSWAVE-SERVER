@@ -11,6 +11,8 @@
 | GET | `/api/v1/history-settings` | as above: the hours the history is kept and the most that can be chosen |
 | PUT | `/api/v1/history-settings` | administrator or technician: `retention_hours`, from 0 (off) to that most ([ENVIRONMENT.md](ENVIRONMENT.md#history-of-readings)) |
 | GET | `/api/v1/emission` | anyone who reaches the server; bearer `NEXUSWAVE_READ_TOKEN` when it is set: the emission log ([AUTOMATION.md](AUTOMATION.md#emission-log)); `from_ms`, `to_ms`, `limit` (200) |
+| GET | `/api/v1/emission/settings` | as the other reads: whether the silences the nodes report are recorded |
+| PUT | `/api/v1/emission/settings` | administrator or technician: switch the recording of silences on or off |
 | POST | `/api/v1/messages` | bearer `NEXUSWAVE_INGEST_TOKEN`; after too many failed tokens an address gets `429` with `Retry-After` |
 | GET | `/api/v1/update` | administrator or technician; installed versions, what is staged, the job and the history; `{"enabled":false}` while updating is off |
 | POST | `/api/v1/update/check` | administrator or technician; downloads and verifies the newest GitHub release of `server` or `studio` and answers a plan; installs nothing |
@@ -47,6 +49,7 @@
 | POST | `/api/v1/rds-sources/test` | administrator or technician: read a source once, keeping and sending nothing |
 | GET | `/api/v1/nodes/{node_id}/power-schedule` | as the other reads: the power timetable of a transmitter and the level it asks for ([POWER_SCHEDULE.md](POWER_SCHEDULE.md)) |
 | PUT | `/api/v1/nodes/{node_id}/power-schedule` | administrator or technician: set it; off until `enabled` is true |
+| POST | `/api/v1/nodes/{node_id}/power` | administrator or technician: one power setpoint to the node of a transmitter ([POWER_SCHEDULE.md](POWER_SCHEDULE.md)) |
 | POST | `/api/v1/rds-live/preview` | administrator or technician: what a programme would send at another moment |
 | GET | `/api/v1/redundancy` | anyone who reaches the server; bearer `NEXUSWAVE_READ_TOKEN` when it is set: the main and backup chains ([REDUNDANCY.md](REDUNDANCY.md)) |
 | GET | `/api/v1/redundancy/{chain_id}/events` | as above: the switching events of one chain (`after`: only those with a higher `sequence`) |

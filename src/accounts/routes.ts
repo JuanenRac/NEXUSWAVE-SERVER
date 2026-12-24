@@ -17,9 +17,21 @@ export const RESTORE_MAX_BYTES = 900 * 1024;
 /** Password checks that may run at once: each takes memory and time on purpose. */
 const MAX_HASHING = 4;
 
+/** Settings kept by another module. A backup without them (an older one) leaves what there is. */
+export interface BackupPart {
+  key: string;
+  /** Null when there is nothing kept. */
+  read(): unknown;
+  /** Null when the value does not follow the rules; nothing is restored then. */
+  parse(value: unknown): unknown;
+  write(parsed: unknown): Promise<void>;
+}
+
 export interface AccountOptions {
   /** Keeps the audio automation in the backup; without it the backup has none. */
   automation?: AutomationBackup;
+  /** Other kept settings that go in the backup. */
+  parts?: BackupPart[];
   accounts: Accounts;
   adminToken: string | null;
   registry: NodeRegistry;
@@ -248,7 +260,11 @@ export function registerAccountRoutes(app: Express, options: AccountOptions): vo
     const { passphrase } = body(request);
     if (!isPassword(passphrase)) return refuse(response, 400, "weak_password");
     const automation = (await options.automation?.read()) ?? null;
-    const content = { users: users.export(), nodes: registry.snapshot(), ...(automation === null ? {} : { automation }) };
+    const kept = (options.parts ?? []).flatMap((part) => {
+      const value = part.read();
+      return value === null ? [] : [[part.key, value] as const];
+    });
+    const content = { users: users.export(), nodes: registry.snapshot(), ...(automation === null ? {} : { automation }), ...Object.fromEntries(kept) };
     const file = await hashed(response, () => sealBackup(passphrase, content, packageInfo.version, new Date(now())));
     if (file === undefined) return;
     note(request, actorOf(response), "backup", 200);
@@ -266,8 +282,10 @@ export function registerAccountRoutes(app: Express, options: AccountOptions): vo
     const nodes = parseNodes(data.nodes);
     // A backup without automation data (an older one) leaves what there is.
     const automation = data.automation === undefined ? undefined : parseSaved(data.automation);
+    const given = data as Record<string, unknown>;
+    const parts = (options.parts ?? []).filter((part) => given[part.key] !== undefined).map((part) => ({ part, parsed: part.parse(given[part.key]) }));
     // Everything is checked before anything is changed.
-    if (restored === null || nodes === null || automation === null) {
+    if (restored === null || nodes === null || automation === null || parts.some(({ parsed }) => parsed === null)) {
       note(request, actorOf(response), "restore", 400);
       return refuse(response, 400, "bad_backup");
     }
@@ -276,6 +294,7 @@ export function registerAccountRoutes(app: Express, options: AccountOptions): vo
     await users.replace(restored);
     registry.replace(nodes);
     if (automation !== undefined) await options.automation?.write(automation);
+    for (const { part, parsed } of parts) await part.write(parsed);
     accounts.sessions.endAll();
     options.onRestore?.();
     note(request, actor, "restore", 200);

@@ -13,6 +13,7 @@ import { Sessions } from "./accounts/sessions";
 import { MESSAGE_MAX_BYTES, parseEnvelope } from "./contracts";
 import { registerEmissionRoutes } from "./emission/routes";
 import { PowerSchedules, registerPowerRoutes } from "./power/routes";
+import { SilenceLog } from "./emission/silence";
 import { RdsLive } from "./rds/live";
 import { registerRdsRoutes } from "./rds/routes";
 import { EmissionLog } from "./emission/log";
@@ -73,6 +74,8 @@ export function createApp(
   // Nothing is sent without a way to send it.
   rdsLive: RdsLive = new RdsLive({ limits: { allowedHosts: [], folder: null }, send: () => false }),
   power: PowerSchedules = new PowerSchedules(),
+  // What the nodes report as silence; in memory when the entry point gives none.
+  silence: SilenceLog = new SilenceLog(),
 ): Express {
   const app = express();
   app.disable("x-powered-by");
@@ -145,8 +148,12 @@ export function createApp(
       response.status(400).json({ error: "rejected" });
       return;
     }
-    if (alarm !== null) monitoring.alarms.apply(alarm, Date.now());
+    if (alarm !== null) {
+      monitoring.alarms.apply(alarm, Date.now());
+      silence.alarm(alarm, Date.now());
+    }
     monitoring.commands.reply(message, Date.now());
+    power.addMessage(message, Date.now());
     history.addMessage(message, Date.now());
     onChange();
     response.status(202).json({ accepted: message.msg_id });
@@ -160,6 +167,7 @@ export function createApp(
     adminToken,
     registry,
     automation: automation.backup,
+    parts: [power.backup(), rdsLive.backup()],
     onRestore: () => {
       onRestore();
       onChange();
@@ -169,9 +177,9 @@ export function createApp(
   registerSystemRoutes(app, system, accounts, adminToken, registry, admins);
   registerMonitoringRoutes(app, { ...monitoring, accounts, adminToken, readable, limiter: admins });
   registerHistoryRoutes(app, { history, control: historyControl, accounts, adminToken, readable, limiter: admins });
-  registerEmissionRoutes(app, emission, automation.engine, readable);
+  registerEmissionRoutes(app, { log: emission, silence, automation: automation.engine, readable, accounts, adminToken, limiter: admins });
   registerRdsRoutes(app, { live: rdsLive, accounts, adminToken, limiter: admins });
-  registerPowerRoutes(app, { power, accounts, adminToken, readable, limiter: admins });
+  registerPowerRoutes(app, { power, commands: monitoring.commands, accounts, adminToken, readable, limiter: admins });
   registerRedundancyRoutes(app, { redundancy, accounts, adminToken, readable, limiter: admins });
   registerAutomationRoutes(app, { automation: automation.engine, save: automation.save, accounts, adminToken, readable, limiter: admins });
   // The errors of the body parser, with the typed codes of the contract; no error answers with a stack trace.

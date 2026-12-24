@@ -138,7 +138,7 @@ test("a node is online exactly up to 30 s after its last message", () => {
 });
 
 test("the envelope accepts each channel of the contract and the limits of its fields", () => {
-  assert.equal(CHANNELS.length, 12);
+  assert.equal(CHANNELS.length, 13);
   for (const channel of CHANNELS) assert.ok(parseEnvelope({ ...message, msg_type: channel }), channel);
   const id = (length: number) => `a${"b".repeat(length - 1)}`;
   assert.ok(parseEnvelope({ ...message, source: id(63) }));

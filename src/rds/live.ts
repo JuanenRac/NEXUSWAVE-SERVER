@@ -172,6 +172,29 @@ export class RdsLive {
       .finally(() => (current.asking = false));
   }
 
+  /** The programmes as the encrypted backup carries them, by node. */
+  backup() {
+    const read = (): Record<string, Programme> | null =>
+      this.nodes.size === 0 ? null : Object.fromEntries([...this.nodes].map(([id, entry]) => [id, entry.programme]));
+    const parse = (value: unknown): Map<string, Programme> | null => {
+      if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
+      const found = new Map<string, Programme>();
+      for (const [nodeId, entry] of Object.entries(value)) {
+        const programme = parseProgramme(entry);
+        if (programme === null || !/^[a-z0-9][a-z0-9-]{0,62}$/.test(nodeId) || found.size >= MAX_NODES) return null;
+        found.set(nodeId, programme);
+      }
+      return found;
+    };
+    const write = async (parsed: unknown): Promise<void> => {
+      this.nodes.clear();
+      for (const [nodeId, programme] of parsed as Map<string, Programme>) this.nodes.set(nodeId, this.fresh(programme));
+      this.listen();
+      await this.options.folder?.write(LIVE_FILE, read() ?? {});
+    };
+    return { key: "rds_live", read, parse, write };
+  }
+
   /** One turn of the clock: asks what is due and sends to each node whose settings changed. */
   tick(nowMs: number): Promise<unknown> {
     const asked: Promise<void>[] = [];

@@ -8,7 +8,7 @@ import { appendFile, readFile, rename, stat, writeFile } from "node:fs/promises"
 import type { ChainNode } from "../chain";
 import type { Envelope } from "../contracts";
 
-export const KINDS = ["mpx", "source", "processing", "chain"] as const;
+export const KINDS = ["mpx", "source", "processing", "chain", "transmitter"] as const;
 export type Kind = (typeof KINDS)[number];
 
 export interface HistoryOptions {
@@ -55,7 +55,7 @@ export const DEFAULT_MAX_POINTS = 300;
 const NODE_ID = /^[a-z0-9][a-z0-9-]{0,62}$/;
 const METRIC = /^[a-z][a-z0-9_]{0,63}$/;
 const MAX_METRICS = 32;
-const TELEMETRY: Record<string, Kind> = { "audio.mpx.status": "mpx", "audio.source.status": "source", "audio.processing.status": "processing" };
+const TELEMETRY: Record<string, Kind> = { "audio.mpx.status": "mpx", "audio.source.status": "source", "audio.processing.status": "processing", "transmitter.status": "transmitter" };
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 const keyOf = (node: string, kind: string, metric: string): string => `${node}/${kind}/${metric}`;
 

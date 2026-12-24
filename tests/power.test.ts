@@ -8,7 +8,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { PowerSchedules } from "../src/power/routes";
 import { advance, emptyPower, nextPower, noLevel, parsePower, powerAt, type PowerProgramme } from "../src/power/schedule";
-import { DataDir } from "../src/storage";
+import { DataDir } from "../src/storage";
 
 const slot = (from: string, to: string, power_w: number, more: object = {}) => ({ enabled: true, days: [], from, to, priority: 1, power_w, ...more });
 const programme = (more: Partial<PowerProgramme> = {}): PowerProgramme =>
@@ -46,13 +46,15 @@ test("a ramp goes step by step, an unset clock keeps the level and a lower maxim
 test("off until turned on, kept in the data folder and the changes written down", async (t) => {
   const folder = await mkdtemp(join(tmpdir(), "nexuswave-power-"));
   t.after(() => rm(folder, { recursive: true, force: true }));
-  const power = new PowerSchedules(await DataDir.open(folder));
+  const data = await DataDir.open(folder);
+  const power = new PowerSchedules(data);
   assert.equal(power.status("tx-1", at(24, 9).getTime()).programme.enabled, false);
   await power.set("tx-1", programme(), at(24, 9).getTime());
   power.tick(at(24, 21).getTime());
   const status = power.status("tx-1", at(24, 21).getTime());
   assert.deepEqual([status.level_w, status.reason, status.simulated], [40, "slot", true]);
   assert.deepEqual(status.changes.map((change) => change.power_w), [40, 80]);
+  await data.flush();
   const again = new PowerSchedules(await DataDir.open(folder));
   await again.load();
   assert.equal(again.status("tx-1", at(24, 9).getTime()).programme.max_w, 100);

@@ -99,6 +99,6 @@ test("the route says whether anything records, and refuses a bad range", async (
   await once(server, "listening");
   t.after(() => server.close());
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/v1/emission`;
-  assert.deepEqual(await (await fetch(url)).json(), { available: false, simulated: false, entries: [] });
+  assert.deepEqual(await (await fetch(url)).json(), { available: false, simulated: false, entries: [], silences: [] });
   for (const query of ["?limit=0", "?limit=x", "?from_ms=2&to_ms=1", "?from_ms=-1"]) assert.equal((await fetch(url + query)).status, 400, query);
 });

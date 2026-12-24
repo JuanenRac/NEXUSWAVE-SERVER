@@ -8,7 +8,9 @@ import { SCHEMA_VERSION, type Envelope } from "../contracts";
 export const COMMAND_NAMES = ["identify", "restart", "transmitter.start", "transmitter.stop"] as const;
 /** The order of the RDS settings has its own route, which checks the text before it is sent. */
 export const RDS_APPLY = "rds.apply";
-export type CommandName = (typeof COMMAND_NAMES)[number] | typeof RDS_APPLY;
+/** The order of the power setpoint, with its own route and the power timetable. It never switches a transmitter on. */
+export const POWER_SET = "transmitter.power.set";
+export type CommandName = (typeof COMMAND_NAMES)[number] | typeof RDS_APPLY | typeof POWER_SET;
 export const RF_ON: readonly CommandName[] = ["transmitter.start"];
 /** Orders that restart equipment: an operator may not give them. */
 export const TECHNICIAN_ONLY: readonly CommandName[] = ["restart"];

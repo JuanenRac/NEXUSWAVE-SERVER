@@ -1,0 +1,50 @@
+// NEXUSWAVE-SERVER - what the node of a transmitter reports and what holds its power at zero.
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
+
+import type { Envelope } from "../contracts";
+
+export const MAX_REPORTS = 32;
+/** A report older than this is shown as old; its fault, interlock and mute stay until the node says otherwise. */
+export const FRESH_MS = 180_000;
+
+export interface NodeReport {
+  reported_ms: number;
+  simulated: boolean;
+  power_w: number | null;
+  setpoint_w: number | null;
+  max_w: number | null;
+  fault: boolean;
+  interlock_open: boolean;
+  muted: boolean;
+}
+
+export type Hold = "fault" | "interlock" | "mute";
+
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** The report of a transmitter.status message of a node, or null when it is not one. */
+export function parseReport(message: Envelope, nowMs: number): NodeReport | null {
+  const { node_id, metrics, simulated } = message.payload;
+  if (message.msg_type !== "transmitter.status" || node_id !== message.source || !isObject(metrics)) return null;
+  const figure = (name: string): number | null => {
+    const value = metrics[name];
+    return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null;
+  };
+  return {
+    reported_ms: nowMs,
+    simulated: simulated === true,
+    power_w: figure("forward_power_w"),
+    setpoint_w: figure("power_setpoint_w"),
+    max_w: figure("power_max_w"),
+    fault: figure("fault_active") === 1,
+    interlock_open: figure("interlock_open") === 1,
+    muted: figure("muted") === 1,
+  };
+}
+
+/** What comes before the timetable: a fault, then the interlock, then mute (of the node or chosen by the operator). */
+export function holdOf(report: NodeReport | undefined, criticalAlarm: boolean, mute: boolean): Hold | null {
+  if (criticalAlarm || report?.fault) return "fault";
+  if (report?.interlock_open) return "interlock";
+  return mute || report?.muted ? "mute" : null;
+}
