@@ -1,6 +1,18 @@
 // NEXUSWAVE-SERVER - status of the audio chain (simulator).
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 
+export interface ChannelLevel {
+  peak_dbfs: number;
+  rms_dbfs: number;
+}
+
+/** Readings for level meters. A part the node does not have is left out. */
+export interface ChainMeters {
+  window_ms: number;
+  input?: { left: ChannelLevel; right: ChannelLevel; silence: boolean; clipped_samples: number };
+  mpx?: { deviation_khz?: number; pilot_percent?: number; rds_percent?: number; clipped_samples?: number };
+}
+
 export interface ChainNode {
   node_id: string;
   level_dbfs: number;
@@ -9,7 +21,13 @@ export interface ChainNode {
   peak_limiter: { enabled: boolean; active: boolean };
   rds: { pi: string; ps: string };
   updated_ms: number;
+  /** True when the values were computed by a program and not measured. Absent: not stated. */
+  simulated?: boolean;
+  meters?: ChainMeters;
 }
+
+/** The node with the fields of the contract before the meters: what a client that did not ask for them receives. */
+export const withoutMeters = ({ simulated: _simulated, meters: _meters, ...node }: ChainNode): ChainNode => node;
 
 export interface ChainStatus {
   simulated: boolean;
@@ -24,6 +42,16 @@ export const noChain: ChainSource = () => ({ simulated: false, nodes: [] });
 
 const PACKET_MS = 20;
 const round = (value: number, decimals: number): number => Number(value.toFixed(decimals));
+const SIM_WINDOW_MS = 500;
+const channel = (rms: number, crest: number): ChannelLevel => ({ peak_dbfs: round(Math.min(0, rms + crest), 1), rms_dbfs: round(rms, 1) });
+
+/** Made up programme levels for the meters of the simulation, a pure function of time. */
+const simulatedInput = (seconds: number): NonNullable<ChainMeters["input"]> => ({
+  left: channel(-16 + 5 * Math.sin(seconds * 2.1) + 2 * Math.sin(seconds * 5.3), 9 + 2 * Math.sin(seconds * 3.7)),
+  right: channel(-17 + 5 * Math.sin(seconds * 2.4 + 1) + 2 * Math.sin(seconds * 4.7), 9 + 2 * Math.sin(seconds * 3.1)),
+  silence: false,
+  clipped_samples: 0,
+});
 
 /**
  * Two simulated nodes of the chain: an audio processor with the peak limiter off (the default) and an IP to MPX node
@@ -42,6 +70,8 @@ export const simulatedChainFrom = (startMs: number): ChainSource => (nowMs) => {
     peak_limiter: { enabled: false, active: false },
     rds: { pi: "C201", ps: "NEXUS" },
     updated_ms: nowMs,
+    simulated: true,
+    meters: { window_ms: SIM_WINDOW_MS, input: simulatedInput(seconds) },
   };
   const mpx: ChainNode = {
     node_id: "ip-mpx-sim",
@@ -51,6 +81,17 @@ export const simulatedChainFrom = (startMs: number): ChainSource => (nowMs) => {
     peak_limiter: { enabled: true, active: loud },
     rds: { pi: "C201", ps: "" },
     updated_ms: nowMs,
+    simulated: true,
+    meters: {
+      window_ms: SIM_WINDOW_MS,
+      input: simulatedInput(seconds + 3),
+      mpx: {
+        deviation_khz: round(loud ? 72 : 48 + 14 * Math.sin(seconds * 1.7), 1),
+        pilot_percent: round(9 + 0.05 * Math.sin(seconds), 2),
+        rds_percent: round(2.6 + 0.05 * Math.sin(seconds / 2), 2),
+        clipped_samples: 0,
+      },
+    },
   };
   return { simulated: true, nodes: [processor, mpx] };
 };
@@ -75,10 +116,38 @@ const hasOnly = (value: Record<string, unknown>, keys: string[]): boolean =>
   Object.keys(value).length === keys.length && keys.every((key) => key in value);
 const isCount = (value: unknown): value is number => typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
 
+const hasKeys = (value: Record<string, unknown>, required: string[], optional: string[]): boolean =>
+  required.every((key) => key in value) && Object.keys(value).every((key) => required.includes(key) || optional.includes(key));
+const isDbfs = (value: unknown): value is number => typeof value === "number" && value >= -120 && value <= 0;
+const isChannel = (value: unknown): value is Record<string, unknown> =>
+  isObject(value) && hasOnly(value, ["peak_dbfs", "rms_dbfs"]) && isDbfs(value.peak_dbfs) && isDbfs(value.rms_dbfs);
+
+/** The meters when the value follows ChainMeters of the contract, or null. */
+function parseMeters(value: unknown): ChainMeters | null {
+  if (!isObject(value) || !hasKeys(value, ["window_ms"], ["input", "mpx"])) return null;
+  const { window_ms, input, mpx } = value;
+  if (!isCount(window_ms) || window_ms < 1 || window_ms > 60_000) return null;
+  if (input !== undefined) {
+    if (!isObject(input) || !hasOnly(input, ["left", "right", "silence", "clipped_samples"])) return null;
+    if (!isChannel(input.left) || !isChannel(input.right) || typeof input.silence !== "boolean" || !isCount(input.clipped_samples)) return null;
+  }
+  if (mpx !== undefined) {
+    if (!isObject(mpx) || !hasKeys(mpx, [], ["deviation_khz", "pilot_percent", "rds_percent", "clipped_samples"])) return null;
+    for (const [key, item] of Object.entries(mpx)) {
+      if (key === "clipped_samples" ? !isCount(item) : typeof item !== "number" || !Number.isFinite(item) || item < 0) return null;
+    }
+  }
+  return value as unknown as ChainMeters;
+}
+
 /** The node when the value follows ChainNode of the contract (closed objects, ranges, patterns), or null. */
 export function parseChainNode(value: unknown): ChainNode | null {
-  if (!isObject(value) || !hasOnly(value, ["node_id", "level_dbfs", "clock_drift_ppm", "rtp", "peak_limiter", "rds", "updated_ms"])) return null;
-  const { node_id, level_dbfs, clock_drift_ppm, rtp, peak_limiter, rds, updated_ms } = value;
+  const required = ["node_id", "level_dbfs", "clock_drift_ppm", "rtp", "peak_limiter", "rds", "updated_ms"];
+  if (!isObject(value) || !hasKeys(value, required, ["simulated", "meters"])) return null;
+  const { node_id, level_dbfs, clock_drift_ppm, rtp, peak_limiter, rds, updated_ms, simulated, meters } = value;
+  if (simulated !== undefined && typeof simulated !== "boolean") return null;
+  const readings = meters === undefined ? undefined : parseMeters(meters);
+  if (readings === null) return null;
   if (typeof node_id !== "string" || !NODE_ID.test(node_id)) return null;
   if (typeof level_dbfs !== "number" || !Number.isFinite(level_dbfs) || level_dbfs > 0) return null;
   if (typeof clock_drift_ppm !== "number" || !Number.isFinite(clock_drift_ppm)) return null;
@@ -98,6 +167,8 @@ export function parseChainNode(value: unknown): ChainNode | null {
     peak_limiter: { enabled: peak_limiter.enabled, active: peak_limiter.active },
     rds: { pi: rds.pi, ps: rds.ps },
     updated_ms,
+    ...(simulated === undefined ? {} : { simulated }),
+    ...(readings === undefined ? {} : { meters: readings }),
   };
 }
 
@@ -106,7 +177,7 @@ export function parseChainNode(value: unknown): ChainNode | null {
  * its topic is nexuswave/<node>/chain, its payload follows ChainNode and its node_id is the one of the topic; an empty retained
  * payload (the way a broker clears a retained message) removes the node. A status dated later than maxSkewMs after the moment it
  * arrives is refused; one dated ahead within that margin is stored with the moment of arrival, so that it expires like any other.
- * The answer leaves out nodes older than staleMs and is never marked as simulated. The moment is a parameter so that tests are deterministic; nothing here opens a connection.
+ * The answer leaves out nodes older than staleMs and is marked as simulated when any of them says so. The moment is a parameter so that tests are deterministic; nothing here opens a connection.
  */
 export class ChainFeed {
   /** `reportedMs` is the time the node wrote, which orders its messages; `node.updated_ms` is never later than the arrival. */
@@ -151,7 +222,7 @@ export class ChainFeed {
       .filter(({ node, reportedMs }) => nowMs - node.updated_ms <= this.staleMs && reportedMs - nowMs <= this.maxSkewMs)
       .map(({ node }) => node)
       .sort((a, b) => (a.node_id < b.node_id ? -1 : a.node_id > b.node_id ? 1 : 0));
-    return { simulated: false, nodes };
+    return { simulated: nodes.some((node) => node.simulated === true), nodes };
   };
 }
 

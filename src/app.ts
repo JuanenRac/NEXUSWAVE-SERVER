@@ -13,7 +13,7 @@ import { Sessions } from "./accounts/sessions";
 import { MESSAGE_MAX_BYTES, parseEnvelope } from "./contracts";
 import { registerHistoryRoutes } from "./history/routes";
 import { History } from "./history/store";
-import { noChain, type ChainSource } from "./chain";
+import { noChain, withoutMeters, type ChainSource } from "./chain";
 import { FailureLimiter, RequestLimiter } from "./limiter";
 import { AlarmStore, parseAlarm } from "./monitoring/alarms";
 import { CommandCenter } from "./monitoring/commands";
@@ -103,8 +103,10 @@ export function createApp(
   app.get("/api/v1/nodes", readable, (_request, response) => {
     response.json({ nodes: registry.list(Date.now()) });
   });
-  app.get("/api/v1/chain", readable, (_request, response) => {
-    response.json(chain(Date.now()));
+  // The meters and the simulated mark of each node only for who asks: a client of the earlier contract refuses unknown fields.
+  app.get("/api/v1/chain", readable, (request, response) => {
+    const status = chain(Date.now());
+    response.json(request.query.detail === "meters" ? status : { ...status, nodes: status.nodes.map(withoutMeters) });
   });
   // The token is checked before the body is read: a client without it cannot make the server parse anything.
   const authorize = (request: Request, response: Response, next: NextFunction): void => {

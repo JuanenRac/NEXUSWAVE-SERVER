@@ -14,7 +14,7 @@ const upstream = new URL(env.NEXUSWAVE_SCREEN_UPSTREAM || "http://127.0.0.1:1819
 const source = env.NEXUSWAVE_SCREEN_SOURCE || "127.0.0.2";
 const BODY_MAX = 16 * 1024;
 
-const READS = new Set(["/healthz", "/api/v1/info", "/api/v1/chain", "/api/v1/nodes", "/api/v1/alarms", "/api/v1/commands", "/api/v1/system"]);
+const READS = new Set(["/healthz", "/api/v1/info", "/api/v1/chain", "/api/v1/chain?detail=meters", "/api/v1/nodes", "/api/v1/alarms", "/api/v1/commands", "/api/v1/system"]);
 const WRITES = new Set(["/api/v1/login", "/api/v1/logout", "/api/v1/alarms/acknowledge"]);
 const ORDER = /^\/api\/v1\/nodes\/[a-z0-9][a-z0-9-]{0,62}\/commands$/;
 
