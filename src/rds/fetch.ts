@@ -4,12 +4,13 @@
 // What comes from outside is data: it is cut to a size, never run, and an address inside the network of the server is
 // refused unless the administrator allowed that host.
 
-import { lookup, type LookupAddress } from "node:dns";
+import type { LookupAddress } from "node:dns";
+import { lookup } from "node:dns/promises";
 import { lstat, readFile } from "node:fs/promises";
 import http, { type IncomingMessage } from "node:http";
 import https from "node:https";
 import { BlockList, isIP } from "node:net";
-import { join } from "node:path";
+import { resolve as absolute, sep } from "node:path";
 import { FILE_NAME, type Source, type Value } from "./model";
 
 export const MAX_BYTES = 64 * 1024;
@@ -21,6 +22,8 @@ export interface SourceLimits {
   allowedHosts: string[];
   /** The only folder files are read from; null: no file source. */
   folder: string | null;
+  /** How a name becomes addresses; the system resolver unless a test gives another. */
+  resolve?: (host: string) => Promise<LookupAddress[]>;
 }
 
 /** Why a source could not be read: a short code, never the address or what it answered. */
@@ -36,30 +39,42 @@ for (const [address, prefix] of [["::", 96], ["64:ff9b::", 96], ["2002::", 16], 
 
 export const isInside = (address: string): boolean => inside.check(address, isIP(address) === 6 ? "ipv6" : "ipv4");
 
-/** Resolves a name and refuses it when any of its addresses is inside, so that the one used is one that was checked. */
-const guarded = (hostname: string, options: { all?: boolean }, callback: (error: Error | null, address?: string | LookupAddress[], family?: number) => void): void => {
-  lookup(hostname, { all: true }, (error, found) => {
-    if (error !== null) return callback(new SourceError("unreachable"));
-    if (found.length === 0 || found.some((entry) => isInside(entry.address))) return callback(new SourceError("address_not_allowed"));
-    if (options.all) return callback(null, found);
-    callback(null, found[0].address, found[0].family);
-  });
-};
+/**
+ * The one address the connection goes to: every address of the host is judged, and the one used is one that was judged, so
+ * that a name cannot answer one thing when it is checked and another when it is reached.
+ */
+async function reachable(host: string, allowed: boolean, limits: SourceLimits): Promise<LookupAddress> {
+  const literal = isIP(host);
+  const resolve = limits.resolve ?? ((name: string) => lookup(name, { all: true }));
+  const found = literal !== 0 ? [{ address: host, family: literal }] : await resolve(host).catch(() => []);
+  if (found.length === 0) throw new SourceError("unreachable");
+  if (!allowed && found.some((entry) => isInside(entry.address))) throw new SourceError("address_not_allowed");
+  return found[0];
+}
 
-function open(address: string, limits: SourceLimits, headers: Record<string, string>): Promise<IncomingMessage> {
+/** A request with no redirection followed and a limit of time that covers the whole answer. */
+async function open(address: string, limits: SourceLimits, headers: Record<string, string>): Promise<IncomingMessage> {
   const url = new URL(address);
+  if (url.protocol !== "https:" && url.protocol !== "http:") throw new SourceError("tls_required");
   const host = url.hostname.replace(/^\[|\]$/g, "");
   const allowed = limits.allowedHosts.includes(host.toLowerCase());
-  if (url.protocol !== "https:" && !(url.protocol === "http:" && allowed)) return Promise.reject(new SourceError("tls_required"));
-  // A literal address is not resolved, so it is judged here.
-  if (!allowed && isIP(host) !== 0 && isInside(host)) return Promise.reject(new SourceError("address_not_allowed"));
-  const request = url.protocol === "https:" ? https.request : http.request;
+  if (url.protocol === "http:" && !allowed) throw new SourceError("tls_required");
+  const signal = AbortSignal.timeout(TIMEOUT_MS);
+  const late = new Promise<never>((_resolve, reject) => signal.addEventListener("abort", () => reject(new SourceError("unreachable")), { once: true }));
+  const target = await Promise.race([reachable(host, allowed, limits), late]);
+  const secure = url.protocol === "https:";
+  const request = secure ? https.request : http.request;
   return new Promise((resolve, reject) => {
-    const sent = request(url, {
-      headers: { "user-agent": "NEXUSWAVE-SERVER", ...headers },
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+    const sent = request({
+      // The checked address is what is connected to; the name goes in the Host header and in the TLS check.
+      host: target.address,
+      family: target.family,
+      port: url.port === "" ? (secure ? 443 : 80) : Number(url.port),
+      path: `${url.pathname}${url.search}`,
+      ...(secure && isIP(host) === 0 ? { servername: host } : {}),
+      headers: { "user-agent": "NEXUSWAVE-SERVER", ...headers, host: url.host },
+      signal,
       agent: false,
-      ...(allowed ? {} : { lookup: guarded as never }),
     });
     sent.on("response", (response) => {
       // A redirection is not followed: it could lead anywhere.
@@ -68,7 +83,7 @@ function open(address: string, limits: SourceLimits, headers: Record<string, str
         reject(new SourceError(`status_${response.statusCode}`));
       } else resolve(response);
     });
-    sent.on("error", (error) => reject(error instanceof SourceError ? error : new SourceError("unreachable")));
+    sent.on("error", () => reject(new SourceError("unreachable")));
     sent.end();
   });
 }
@@ -117,13 +132,29 @@ const at = (value: unknown, path: string): unknown =>
   path.split(".").reduce<unknown>((found, key) => (typeof found === "object" && found !== null && Object.hasOwn(found, key) ? (found as Record<string, unknown>)[key] : undefined), value);
 const plain = (value: unknown): string => (typeof value === "string" ? value : typeof value === "number" ? String(value) : "");
 
+/**
+ * What is inside the first element of that name, or null. The name comes from the configuration, so it is searched for as
+ * plain text and never becomes a pattern.
+ */
+function contentOf(text: string, name: string): string | null {
+  for (let open = text.indexOf(`<${name}`); open !== -1; open = text.indexOf(`<${name}`, open + 1)) {
+    const after = text.charAt(open + name.length + 1);
+    const close = text.indexOf(">", open + name.length + 1);
+    if (close === -1) return null;
+    if ((after !== ">" && !/\s/.test(after)) || close - open - name.length > 258 || text.slice(open + 1, close).includes("<")) continue;
+    const end = text.indexOf(`</${name}>`, close + 1);
+    if (end !== -1) return text.slice(close + 1, end);
+  }
+  return null;
+}
+
 /** The first element of that path of names in an XML text (a playout file, or a feed). Entities of the text are only the five of XML. */
 function element(text: string, path: string): string {
   let part = text;
   for (const name of path.split(".")) {
-    const found = new RegExp(`<${name}(?:\\s[^<>]{0,256})?>([\\s\\S]*?)</${name}>`).exec(part);
+    const found = contentOf(part, name);
     if (found === null) return "";
-    part = found[1];
+    part = found;
   }
   const entities: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
   return part.replace(/^\s*<!\[CDATA\[([\s\S]*?)\]\]>\s*$/, "$1").replace(/&(amp|lt|gt|quot|apos);/g, (_all, name: string) => entities[name]).trim();
@@ -165,7 +196,10 @@ export async function readSource(source: Source, limits: SourceLimits): Promise<
     const name = source.file as string;
     if (limits.folder === null) throw new SourceError("no_folder");
     if (!FILE_NAME.test(name)) throw new SourceError("unreadable");
-    const path = join(limits.folder, name);
+    // The path, once resolved, has to stay inside the folder of the administrator.
+    const root = absolute(limits.folder);
+    const path = absolute(root, name);
+    if (!path.startsWith(root.endsWith(sep) ? root : `${root}${sep}`)) throw new SourceError("unreadable");
     const found = await lstat(path).catch(() => null);
     // A link could name a file anywhere else.
     if (found === null || !found.isFile()) throw new SourceError("no_file");
