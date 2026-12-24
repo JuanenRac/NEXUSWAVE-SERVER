@@ -12,6 +12,7 @@ import { registerAccountRoutes } from "./accounts/routes";
 import { Sessions } from "./accounts/sessions";
 import { MESSAGE_MAX_BYTES, parseEnvelope } from "./contracts";
 import { registerEmissionRoutes } from "./emission/routes";
+import { PowerSchedules, registerPowerRoutes } from "./power/routes";
 import { RdsLive } from "./rds/live";
 import { registerRdsRoutes } from "./rds/routes";
 import { EmissionLog } from "./emission/log";
@@ -71,6 +72,7 @@ export function createApp(
   emission: EmissionLog = new EmissionLog(),
   // Nothing is sent without a way to send it.
   rdsLive: RdsLive = new RdsLive({ limits: { allowedHosts: [], folder: null }, send: () => false }),
+  power: PowerSchedules = new PowerSchedules(),
 ): Express {
   const app = express();
   app.disable("x-powered-by");
@@ -169,6 +171,7 @@ export function createApp(
   registerHistoryRoutes(app, { history, control: historyControl, accounts, adminToken, readable, limiter: admins });
   registerEmissionRoutes(app, emission, automation.engine, readable);
   registerRdsRoutes(app, { live: rdsLive, accounts, adminToken, limiter: admins });
+  registerPowerRoutes(app, { power, accounts, adminToken, readable, limiter: admins });
   registerRedundancyRoutes(app, { redundancy, accounts, adminToken, readable, limiter: admins });
   registerAutomationRoutes(app, { automation: automation.engine, save: automation.save, accounts, adminToken, readable, limiter: admins });
   // The errors of the body parser, with the typed codes of the contract; no error answers with a stack trace.

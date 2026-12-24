@@ -19,6 +19,7 @@ import { checkedHost, loadConfig, publicSettings } from "./config";
 import { readEnvelope } from "./contracts";
 import { attachEvents } from "./events";
 import { EmissionLog } from "./emission/log";
+import { PowerSchedules } from "./power/routes";
 import { RdsLive } from "./rds/live";
 import { HistoryControl } from "./history/settings";
 import { History } from "./history/store";
@@ -179,6 +180,10 @@ const rdsLive = new RdsLive({
 });
 await rdsLive.load();
 setInterval(() => void rdsLive.tick(Date.now()).catch((error: unknown) => console.error(error)), 1000).unref();
+// The power timetables: off until somebody turns one on. No order goes to a node.
+const power = new PowerSchedules(folder);
+await power.load();
+setInterval(() => power.tick(Date.now()), 1000).unref();
 const system = {
   dataDir: config.dataDir,
   logbook,
@@ -207,6 +212,7 @@ const server = createServer(createApp(registry, config.ingestToken, () => broadc
   historyControl,
   emission,
   rdsLive,
+  power,
 ));
 broadcast = attachEvents(server, state, config.eventsMaxClients, reads, { recheck: config.eventsRecheck, ownHost: checkedHost(config) });
 trustProxy(server, config.trustedProxy);

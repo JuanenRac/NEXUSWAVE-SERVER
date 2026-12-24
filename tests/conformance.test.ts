@@ -215,6 +215,12 @@ test("every operation of the contract succeeds with an answer of the declared sh
   assert.equal((await call("GET /api/v1/emission", { auth: READ, query: "?limit=0" })).status, 400);
 
   const node = { node_id: "rds-1" };
+  const timetable = {
+    enabled: true, max_w: 100, default_w: 10, ramp_s: 0, override: { power_w: 5, until_ms: 1 },
+    slots: [{ enabled: true, days: [1], from: "08:00", to: "20:00", priority: 1, power_w: 50 }],
+  };
+  await call("PUT /api/v1/nodes/{node_id}/power-schedule", { auth: admin, params: node, body: timetable });
+  await call("GET /api/v1/nodes/{node_id}/power-schedule", { auth: READ, params: node });
   const programme = {
     enabled: true, off: [], settings: "nexuswave-rds=1\npi=E2C1\n", language: "es", frequency_mhz: 101.5, override: null, delay_s: 0,
     text_case: "keep", replace: [{ find: "a", with: "b" }],

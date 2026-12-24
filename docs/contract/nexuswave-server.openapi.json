@@ -4420,6 +4420,215 @@
         }
       }
     },
+    "/api/v1/nodes/{node_id}/power-schedule": {
+      "get": {
+        "summary": "Power timetable of a transmitter and the level it asks for",
+        "description": "Simulation: nothing is sent to a node.",
+        "security": [
+          {},
+          {
+            "readToken": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "x-nexuswave-roles": [
+          "admin",
+          "technician",
+          "operator",
+          "observer"
+        ],
+        "parameters": [
+          {
+            "name": "node_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PowerStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "A read token is configured and it is missing or wrong (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (`not_found`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many wrong read tokens from this address (`too_many_attempts`); `Retry-After` gives the seconds to wait; or over the request limit of the server (`rate_limited`)",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Set the power timetable of a transmitter",
+        "description": "Off until `enabled` is true. Simulation: no order goes to a node and RF is never switched on.",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "adminToken": []
+          }
+        ],
+        "x-nexuswave-roles": [
+          "admin",
+          "technician"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PowerStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The account has not the role (`forbidden`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A body that is not accepted (`rejected`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "No room for another node (`full`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body is too large (`payload_too_large`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many wrong attempts from this address (`too_many_attempts`); or over the request limit of the server (`rate_limited`); `Retry-After` gives the seconds to wait",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No MQTT broker is connected (`no_broker`), or neither an administrator token nor account exists (`admin_disabled`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PowerSchedule"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "node_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+            }
+          }
+        ]
+      }
+    },
     "/api/v1/redundancy": {
       "get": {
         "summary": "State of each main and backup chain: selected leg, mode, locks and health of the legs",
@@ -8555,6 +8764,210 @@
               "string",
               "null"
             ]
+          }
+        }
+      },
+      "PowerSlot": {
+        "type": "object",
+        "required": [
+          "enabled",
+          "days",
+          "from",
+          "to",
+          "priority",
+          "power_w"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "days": {
+            "type": "array",
+            "maxItems": 7,
+            "items": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 6
+            },
+            "description": "0 is Sunday; empty: every day."
+          },
+          "from": {
+            "type": "string",
+            "maxLength": 5
+          },
+          "to": {
+            "type": "string",
+            "maxLength": 5,
+            "description": "Not after `from`: the slot passes midnight."
+          },
+          "date_from": {
+            "type": "string",
+            "format": "date"
+          },
+          "date_to": {
+            "type": "string",
+            "format": "date"
+          },
+          "priority": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9
+          },
+          "power_w": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100000
+          }
+        }
+      },
+      "PowerSchedule": {
+        "type": "object",
+        "required": [
+          "enabled",
+          "max_w",
+          "default_w",
+          "ramp_s",
+          "slots",
+          "override"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "max_w": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100000,
+            "description": "The configured maximum."
+          },
+          "default_w": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100000
+          },
+          "ramp_s": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 600
+          },
+          "slots": {
+            "type": "array",
+            "maxItems": 64,
+            "items": {
+              "$ref": "#/components/schemas/PowerSlot"
+            }
+          },
+          "override": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "required": [
+              "power_w",
+              "until_ms"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "power_w": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100000
+              },
+              "until_ms": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          }
+        }
+      },
+      "PowerStatus": {
+        "type": "object",
+        "required": [
+          "programme",
+          "level_w",
+          "reason",
+          "next",
+          "clock_ok",
+          "simulated",
+          "changes"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "programme": {
+            "$ref": "#/components/schemas/PowerSchedule"
+          },
+          "level_w": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "override",
+              "slot",
+              "default",
+              null
+            ]
+          },
+          "next": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "required": [
+              "at_ms",
+              "power_w"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "at_ms": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "power_w": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100000
+              }
+            }
+          },
+          "clock_ok": {
+            "type": "boolean"
+          },
+          "simulated": {
+            "type": "boolean",
+            "description": "True: no node takes a power order yet."
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "at_ms",
+                "power_w"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "at_ms": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "power_w": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 100000
+                }
+              }
+            }
           }
         }
       }
