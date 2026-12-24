@@ -16,6 +16,7 @@ export interface NodeReport {
   fault: boolean;
   interlock_open: boolean;
   muted: boolean;
+  frequency_mhz: number | null;
 }
 
 export type Hold = "fault" | "interlock" | "mute";
@@ -39,7 +40,15 @@ export function parseReport(message: Envelope, nowMs: number): NodeReport | null
     fault: figure("fault_active") === 1,
     interlock_open: figure("interlock_open") === 1,
     muted: figure("muted") === 1,
+    frequency_mhz: figure("frequency_mhz"),
   };
+}
+
+/** Whether a node takes power orders, from its node.capabilities.report, or null when the message is not one. */
+export function parsePowerControl(message: Envelope): boolean | null {
+  const { node_id, capabilities } = message.payload;
+  if (message.msg_type !== "node.capabilities.report" || node_id !== message.source || !Array.isArray(capabilities)) return null;
+  return capabilities.includes("transmitter.power.set");
 }
 
 /** What comes before the timetable: a fault, then the interlock, then mute (of the node or chosen by the operator). */

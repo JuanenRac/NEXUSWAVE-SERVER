@@ -8,6 +8,8 @@
     sudo python3 deploy/update.py --check              # only look at what is installed (changes nothing)
     sudo python3 deploy/update.py --screen-http --apply      # also: plain HTTP on the local network for the screen
     sudo python3 deploy/update.py --no-screen-http --apply   # and off again
+    sudo python3 deploy/update.py --monitoring-web --apply   # also: the web page of NEXUSWAVE-MONITORING, over HTTPS
+    sudo python3 deploy/update.py --no-monitoring-web --apply
 
 Without --apply it downloads and prints the plan and changes nothing on the machine. It takes the server, its installer and
 Studio from their latest releases, not from the main branch, and NEXUSWAVE-MONITORING when its release is signed and the
@@ -20,6 +22,12 @@ checks run by themselves. Nothing here can make the equipment transmit.
 that answers only addresses of the local network and only the routes the screen uses (screen-http.mjs beside this file),
 and makes a read token if there is none. That token, and the password of whoever signs in on the screen, cross the network
 in clear. It stays on across updates until --no-screen-http.
+
+--monitoring-web is off unless asked for and needs NEXUSWAVE-MONITORING installed. It turns on the web page of that service
+on port 18195, always over HTTPS, reachable from where Studio is (this machine only, or the network after --lan). The page
+gets a certificate of its own, so the key of Studio stays where it is; systemd hands the service a copy of it, and the files
+stay readable by root only. A key that only reads is made for when the server does not answer (and for a version of the
+service without accounts). It stays on across updates until --no-monitoring-web.
 """
 from __future__ import annotations
 
@@ -51,6 +59,11 @@ API_PORT = 18190
 HTTPS_PORT = 18543
 SCREEN_PORT = 18544
 SCREEN_UNIT = "nexuswave-screen-http.service"
+MONITORING_PORT = 18195
+MONITORING_UNIT = "nexuswave-monitoring.service"
+MONITORING_WEB = PREFIX / "etc" / "monitoring-web"
+MONITORING_DROP_IN = UNITS / (MONITORING_UNIT + ".d") / "web.conf"
+MONITORING_KEY = "NEXUSWAVE_MONITORING_READ_TOKEN"
 HERE = Path(__file__).resolve().parent
 
 
@@ -249,7 +262,114 @@ def screen_step(wanted: bool | None, apply: bool) -> None:
         "sudo sed -n 's/^NEXUSWAVE_READ_TOKEN=//p' /opt/nexuswave/etc/server.env")
 
 
+# ---------------------------------------------------------------- the web page of the monitoring service
+def monitoring_names(certificate: Path) -> str:
+    """The names of the certificate of this machine, as openssl takes them, so that the page is known by the same ones."""
+    done = subprocess.run(["openssl", "x509", "-in", str(certificate), "-noout", "-ext", "subjectAltName"],
+                          capture_output=True, text=True, check=False)
+    names = [item.strip().replace("IP Address:", "IP:") for line in done.stdout.splitlines()[1:] for item in line.split(",")]
+    names = [name for name in names if re.fullmatch(r"(DNS|IP):[A-Za-z0-9.:-]+", name)]
+    return ",".join(names) or "DNS:localhost,IP:127.0.0.1"
+
+
+def monitoring_certificate() -> None:
+    """A certificate and key for this page alone, made once and then kept."""
+    certificate, key = MONITORING_WEB / "server.crt", MONITORING_WEB / "server.key"
+    if certificate.is_file() and key.is_file():
+        return
+    names = monitoring_names(PREFIX / "etc" / "tls" / "server.crt")
+    done = subprocess.run(["openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes",
+                           "-days", "825", "-subj", f"/CN={socket.gethostname()[:64]}", "-addext", f"subjectAltName={names}",
+                           "-addext", "basicConstraints=critical,CA:FALSE", "-addext", "extendedKeyUsage=serverAuth",
+                           "-keyout", str(key), "-out", str(certificate)], capture_output=True, text=True, check=False)
+    if done.returncode != 0:
+        raise Stop(f"openssl could not make the certificate: {done.stderr.strip()[-200:]}")
+    certificate.chmod(0o644)
+    key.chmod(0o600)
+
+
+def monitoring_web_on() -> None:
+    """Installs or renews the web page. The port is asked for before anything is written."""
+    if not running("monitoring") or not (UNITS / MONITORING_UNIT).is_file():
+        raise Stop("NEXUSWAVE-MONITORING is not installed here (it needs a signed release): its web page cannot be turned on")
+    if not MONITORING_DROP_IN.is_file():
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+            probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            try:
+                probe.bind(("0.0.0.0", MONITORING_PORT))
+            except OSError as error:
+                raise Stop(f"port {MONITORING_PORT} is not free ({error.strerror})") from error
+    os.umask(0o022)
+    MONITORING_WEB.mkdir(mode=0o755, exist_ok=True)
+    monitoring_certificate()
+    keys = MONITORING_WEB / "keys.env"
+    if not keys.is_file():
+        with open(os.open(keys, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="utf-8") as handle:
+            handle.write(f"{MONITORING_KEY}={os.urandom(12).hex()}\n")
+    credentials = f"/run/credentials/{MONITORING_UNIT}"
+    settings = {"enabled": True, "host": setting("web.env", "NEXUSWAVE_WEB_HOST", "127.0.0.1"), "port": MONITORING_PORT,
+                "cert_file": f"{credentials}/tls.crt", "key_file": f"{credentials}/tls.key", "allow_plaintext": False}
+    (MONITORING_WEB / "web.json").write_text(json.dumps(settings, indent=2) + "\n", encoding="utf-8")
+    folder = MONITORING_WEB.as_posix()
+    MONITORING_DROP_IN.parent.mkdir(mode=0o755, parents=True, exist_ok=True)
+    MONITORING_DROP_IN.write_text(
+        "# Written by deploy/update.py --monitoring-web.\n[Service]\n"
+        f"Environment=NEXUSWAVE_MONITORING_WEB_CONFIG={folder}/web.json\n"
+        f"EnvironmentFile={folder}/keys.env\n"
+        f"LoadCredential=tls.crt:{folder}/server.crt\n"
+        f"LoadCredential=tls.key:{folder}/server.key\n", encoding="utf-8")
+    systemctl("daemon-reload")
+    systemctl("restart", MONITORING_UNIT)
+    for _ in range(30):
+        if answer(f"https://127.0.0.1:{MONITORING_PORT}/", unchecked())[0] == 200:
+            break
+        time.sleep(1)
+
+
+def monitoring_web_off() -> None:
+    """The service goes on without the page; its certificate and key stay for the next time."""
+    if not MONITORING_DROP_IN.is_file():
+        say("the web page of the monitoring service is off")
+        return
+    MONITORING_DROP_IN.unlink()
+    (MONITORING_WEB / "web.json").unlink(missing_ok=True)
+    systemctl("daemon-reload")
+    if (UNITS / MONITORING_UNIT).is_file():
+        systemctl("restart", MONITORING_UNIT)
+    say("the web page of the monitoring service is off")
+
+
+def monitoring_web_step(wanted: bool | None, apply: bool) -> None:
+    """True: on; False: off; None: an installed one is renewed, nothing else."""
+    if wanted is None and not MONITORING_DROP_IN.is_file():
+        return
+    if not apply:
+        say(f"the web page of the monitoring service on port {MONITORING_PORT} would be "
+            f"{'removed' if wanted is False else 'installed or renewed'}")
+        return
+    if wanted is False:
+        monitoring_web_off()
+        return
+    monitoring_web_on()
+    host = setting("web.env", "NEXUSWAVE_WEB_HOST", "127.0.0.1")
+    where = "on this machine only" if host.startswith("127.") else "on the network"
+    say(f"web page of the monitoring service: https://this machine:{MONITORING_PORT} ({where}); its certificate is its own")
+    if (PREFIX / "monitoring" / "current" / "src" / "nexuswave_monitoring" / "accounts.py").is_file():
+        say("sign in with the account of NEXUSWAVE-SERVER; a key that only reads serves while the server does not answer")
+    else:
+        say("this version of the service has no accounts: the page asks for a key that only reads")
+    say(f"the key is shown by: sudo sed -n 's/^{MONITORING_KEY}=//p' {(MONITORING_WEB / 'keys.env').as_posix()}")
+
+
 # ---------------------------------------------------------------- checks
+def unchecked() -> ssl.SSLContext:
+    """For a certificate that is compared with its file instead."""
+    context = ssl.create_default_context()
+    context.check_hostname = False
+    context.verify_mode = ssl.CERT_NONE
+    return context
+
+
 def answer(url: str, context: ssl.SSLContext | None = None) -> tuple[int, bytes]:
     try:
         with urllib.request.urlopen(url, timeout=5, context=context) as response:
@@ -327,6 +447,19 @@ def checks() -> list[tuple[bool, str]]:
         add(status == 200, f"plain HTTP for the screen on port {SCREEN_PORT} (ON, in clear): {status or 'no answer'}")
         status, _ = answer(f"http://127.0.0.1:{SCREEN_PORT}/api/v1/users")
         add(status == 404, f"routes the screen does not use are not offered there: {status or 'no answer'}")
+    if MONITORING_DROP_IN.is_file():
+        address = "127.0.0.1" if host == "0.0.0.0" else host
+        page = f"https://{address}:{MONITORING_PORT}"
+        status, _ = answer(f"{page}/", unchecked())
+        add(status == 200, f"web page of the monitoring service on port {MONITORING_PORT} (ON): {status or 'no answer'}")
+        try:
+            shown = certificate_der(ssl.get_server_certificate((address, MONITORING_PORT), timeout=5))
+        except (OSError, ValueError):
+            shown = None
+        add(shown is not None and shown == certificate_der(read(MONITORING_WEB / "server.crt")),
+            "the page presents its own certificate")
+        status, _ = answer(f"{page}/api/status", unchecked())
+        add(status == 401, f"the page gives no reading without signing in: {status or 'no answer'}")
     if host.startswith("127."):
         add(True, "note: HTTPS listens on this machine only (--lan on the first installation opens it to the network)")
     return results
@@ -366,6 +499,10 @@ def parser() -> argparse.ArgumentParser:
     screen.add_argument("--screen-http", dest="screen", action="store_true", default=None,
                         help="plain HTTP on the local network for the screen (off unless asked for)")
     screen.add_argument("--no-screen-http", dest="screen", action="store_false", help="turn it off")
+    page = p.add_mutually_exclusive_group()
+    page.add_argument("--monitoring-web", dest="page", action="store_true", default=None,
+                      help="the web page of the monitoring service over HTTPS, port 18195 (off unless asked for)")
+    page.add_argument("--no-monitoring-web", dest="page", action="store_false", help="turn it off")
     p.add_argument("--work", help="folder for the downloads")
     return p
 
@@ -408,6 +545,7 @@ def main(arguments: list[str] | None = None) -> int:
         if code != 0:
             return code
         screen_step(options.screen, options.apply)
+        monitoring_web_step(options.page, options.apply)
         if not options.apply:
             return 0
         return 0 if check_and_report() else 1

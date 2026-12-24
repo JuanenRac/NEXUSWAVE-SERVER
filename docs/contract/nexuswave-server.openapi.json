@@ -9372,6 +9372,20 @@
               "muted": {
                 "type": "boolean"
               },
+              "frequency_mhz": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "The frequency the node reports, or null."
+              },
+              "power_control": {
+                "type": [
+                  "boolean",
+                  "null"
+                ],
+                "description": "Whether the node takes power orders, by its capabilities report; null when it has sent none."
+              },
               "stale": {
                 "type": "boolean"
               }

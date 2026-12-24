@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # NEXUSWAVE-SERVER - tests/system/run.sh. Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
-# Monitoring service, scheduled backup with restore, firewall and automatic updates, on arm64 Debian trixie with systemd in a
+# Monitoring service and its web page, scheduled backup with restore, firewall and automatic updates, on arm64 Debian trixie with systemd in a
 # container, seen from a second one. It is not the board.
 # Usage: run.sh <new work folder>. Needs git, node, npm, python3 and docker.
 set -euo pipefail
@@ -72,6 +72,7 @@ part install
 part monitoring
 part backup
 part versions
+part web
 part updates
 
 step "firewall: off until asked for, never SSH"

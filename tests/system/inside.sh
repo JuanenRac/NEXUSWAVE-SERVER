@@ -85,6 +85,51 @@ part_monitoring() {
   [ -s /var/lib/nexuswave/monitoring/events.jsonl ] || die "no events were kept"
 }
 
+# The step of deploy/update.py alone, without downloading anything: on, off or renew.
+page() {
+  PYTHONDONTWRITEBYTECODE=1 python3 -c 'import sys; sys.path.insert(0, "/work/deploy"); import update
+update.monitoring_web_step({"on": True, "off": False, "renew": None}[sys.argv[1]], True)' "$1"
+}
+
+part_web() {
+  step "the web page of the monitoring: off until asked for"
+  local web=https://localhost:18195 etc=/opt/nexuswave/etc/monitoring-web studio key code session
+  code() { curl -sk -o /dev/null -w '%{http_code}' "$@" || true; }
+  is "$(code $web/)" 000 "the page before asking"
+  page renew
+  is "$(code $web/)" 000 "the page after an update that did not ask for it"
+  studio="$(sha256sum /opt/nexuswave/etc/tls/server.key /opt/nexuswave/etc/tls/server.crt)"
+  page on
+  active nexuswave-monitoring
+  is "$(curl -fsS --retry 20 --retry-delay 1 --retry-connrefused --cacert $etc/server.crt -o /dev/null -w '%{http_code}' $web/)" 200 "the page with its own certificate"
+  is "$(code $web/api/status)" 401 "readings without signing in"
+  is "$(stat -c '%a %U' $etc/server.key)" "600 root" "the key of the page"
+  is "$(stat -c '%a %U' $etc/keys.env)" "600 root" "the read key"
+  is "$(sha256sum /opt/nexuswave/etc/tls/server.key /opt/nexuswave/etc/tls/server.crt)" "$studio" "the certificate of Studio"
+  key="$(sed -n 's/^NEXUSWAVE_MONITORING_READ_TOKEN=//p' $etc/keys.env)"
+  # The key only serves while the server does not answer.
+  add_account watcher
+  session="$(curl -fsS --cacert $etc/server.crt -H 'content-type: application/json' -d "{\"name\":\"watcher\",\"password\":\"$password\"}" $web/api/signin | jq -er .token)"
+  is "$(code -H "authorization: Bearer $session" $web/api/status)" 200 "readings of a signed in person"
+  is "$(code -H "authorization: Bearer $key" $web/api/status)" 401 "the read key while the server answers"
+  systemctl stop nexuswave-server
+  sleep 7
+  is "$(code -H "authorization: Bearer $key" $web/api/status)" 200 "the read key while the server is down"
+  systemctl start nexuswave-server
+  call "$url/healthz" >/dev/null
+  local checked
+  checked="$(python3 /work/deploy/update.py --check)" || die "the check failed: $checked"
+  has "$checked" "web page of the monitoring service on port 18195 (ON): 200" "the check"
+
+  step "a second run of the installer keeps the page; turned off, the service goes on"
+  bash /work/deploy/install.sh --apply --server /root/current/nexuswave-server-*.tgz --monitoring /root/current/nexuswave-monitoring-*.tgz
+  active nexuswave-monitoring
+  is "$(curl -s --retry 20 --retry-delay 1 --retry-connrefused --cacert $etc/server.crt -o /dev/null -w '%{http_code}' $web/)" 200 "the page after a second run"
+  page off
+  active nexuswave-monitoring
+  is "$(code $web/)" 000 "the page turned off"
+}
+
 part_backup() {
   step "scheduled backup and a restore that is checked"
   add_account before
