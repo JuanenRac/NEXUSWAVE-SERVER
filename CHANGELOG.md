@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- `deploy/update.py`: one command that installs NEXUSWAVE, or updates what is installed, with the latest published releases, checks the services, ports, HTTPS and Studio afterwards, and goes back with `--rollback`. A new rehearsal (arm64 container, not the board) installs from a clean machine and updates an older installation with it.
+
 - Installer: `--monitoring` runs NEXUSWAVE-MONITORING as a service (`nexuswave-monitoring.service`) with the ingest and read tokens only, with upgrade and `--rollback monitoring`; the signing tools take its package.
 - Installer: a daily backup of the settings and data (`nexuswave-backup.timer`, newest 14 kept, root only, not encrypted), and `backup.sh` to verify and restore it; a restore keeps what was there.
 - New `system.sh`: a firewall for the HTTPS port of NEXUSWAVE that never touches SSH or other ports, and Debian's automatic updates without restarts. Both are off until asked for.
