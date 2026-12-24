@@ -167,6 +167,11 @@ test("every operation of the contract succeeds with an answer of the declared sh
   const alarm = { code: "over_temperature", severity: "warning", active: true, message: "hot" };
   await call("POST /api/v1/messages", { auth: INGEST, body: message("mpx-1", "node.alarm.event", alarm, "2") });
   await call("POST /api/v1/messages", { auth: INGEST, body: {} });
+  await call("POST /api/v1/messages", { auth: INGEST, body: message("mpx-1", "audio.mpx.status", { node_id: "mpx-1", metrics: { pilot_percent: 9 }, simulated: true }, "3") });
+  await call("GET /api/v1/history", { auth: READ });
+  await call("GET /api/v1/history/{node_id}", { auth: READ, params: { node_id: "mpx-1" } });
+  assert.equal((await call("GET /api/v1/history/{node_id}", { auth: READ, params: { node_id: "mpx-1" }, query: "?max_points=1" })).status, 400);
+  assert.equal((await call("GET /api/v1/history/{node_id}", { auth: READ })).status, 404);
   for (const read of ["GET /api/v1/info", "GET /api/v1/nodes", "GET /api/v1/chain", "GET /api/v1/alarms"]) await call(read, { auth: READ });
 
   const admin = await signIn(call, "admin-1");

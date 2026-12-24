@@ -208,6 +208,190 @@
         ]
       }
     },
+    "/api/v1/history": {
+      "get": {
+        "summary": "The readings the server keeps: one series per node, kind and metric",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HistoryIndex"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "A read token is configured and it is missing or wrong (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many wrong read tokens from this address (`too_many_attempts`); `Retry-After` gives the seconds to wait; or over the request limit of the server (`rate_limited`)",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "description": "What the server has kept of the telemetry of the nodes and of their chain status. The times are those of the server.",
+        "security": [
+          {},
+          {
+            "readToken": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "x-nexuswave-roles": [
+          "admin",
+          "technician",
+          "operator",
+          "observer"
+        ]
+      }
+    },
+    "/api/v1/history/{node_id}": {
+      "get": {
+        "summary": "The history of the readings of one node",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HistoryData"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A query value that is not accepted (`rejected`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "A read token is configured and it is missing or wrong (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The server keeps no reading of this node (`not_found`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many wrong read tokens from this address (`too_many_attempts`); `Retry-After` gives the seconds to wait; or over the request limit of the server (`rate_limited`)",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "description": "Each point covers `step_ms` and holds the lowest, the mean and the highest reading of that time. A time without readings has no point.",
+        "security": [
+          {},
+          {
+            "readToken": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "x-nexuswave-roles": [
+          "admin",
+          "technician",
+          "operator",
+          "observer"
+        ],
+        "parameters": [
+          {
+            "name": "node_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+            }
+          },
+          {
+            "name": "from_ms",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "description": "Start, in milliseconds since 1970; one hour before `to_ms` when absent."
+          },
+          {
+            "name": "to_ms",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "description": "End; now when absent. It must be after `from_ms`."
+          },
+          {
+            "name": "max_points",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 10,
+              "maximum": 2000
+            },
+            "description": "Most points of each series (300 when absent)."
+          }
+        ]
+      }
+    },
     "/api/v1/messages": {
       "post": {
         "summary": "Ingest one message of the contract",
@@ -6246,6 +6430,188 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/AutomationEvent"
+            }
+          }
+        }
+      },
+      "HistorySeriesInfo": {
+        "type": "object",
+        "required": [
+          "node_id",
+          "kind",
+          "metric",
+          "points",
+          "first_ms",
+          "last_ms",
+          "simulated"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "node_id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "mpx",
+              "source",
+              "processing",
+              "chain"
+            ],
+            "description": "`mpx`, `source` and `processing`: the telemetry of that type; `chain`: the chain status of the node."
+          },
+          "metric": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,63}$"
+          },
+          "points": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "first_ms": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "last_ms": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "simulated": {
+            "type": "boolean",
+            "description": "True when any of the readings was marked as simulated: it was not measured."
+          }
+        }
+      },
+      "HistoryIndex": {
+        "type": "object",
+        "required": [
+          "retention_hours",
+          "step_s",
+          "series"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "retention_hours": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Hours a reading is kept; 0: the server keeps none."
+          },
+          "step_s": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Seconds one stored point covers."
+          },
+          "series": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HistorySeriesInfo"
+            }
+          }
+        }
+      },
+      "HistoryPoint": {
+        "type": "object",
+        "required": [
+          "t_ms",
+          "min",
+          "mean",
+          "max",
+          "count",
+          "simulated"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "t_ms": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "min": {
+            "type": "number"
+          },
+          "mean": {
+            "type": "number"
+          },
+          "max": {
+            "type": "number"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "simulated": {
+            "type": "boolean",
+            "description": "True when any of the readings was marked as simulated: it was not measured."
+          }
+        }
+      },
+      "HistorySeries": {
+        "type": "object",
+        "required": [
+          "kind",
+          "metric",
+          "simulated",
+          "points"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "mpx",
+              "source",
+              "processing",
+              "chain"
+            ],
+            "description": "`mpx`, `source` and `processing`: the telemetry of that type; `chain`: the chain status of the node."
+          },
+          "metric": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,63}$"
+          },
+          "simulated": {
+            "type": "boolean",
+            "description": "True when any of the readings was marked as simulated: it was not measured."
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HistoryPoint"
+            }
+          }
+        }
+      },
+      "HistoryData": {
+        "type": "object",
+        "required": [
+          "node_id",
+          "from_ms",
+          "to_ms",
+          "step_ms",
+          "series"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "node_id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+          },
+          "from_ms": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "to_ms": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "step_ms": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "series": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HistorySeries"
             }
           }
         }
