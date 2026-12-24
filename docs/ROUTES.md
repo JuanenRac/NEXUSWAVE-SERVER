@@ -45,6 +45,8 @@
 | PUT | `/api/v1/nodes/{node_id}/rds-live` | administrator or technician: set them; off until `enabled` is true |
 | POST | `/api/v1/nodes/{node_id}/rds-live/sources/{source_id}/value` | administrator, technician or operator: the value of a webhook source |
 | POST | `/api/v1/rds-sources/test` | administrator or technician: read a source once, keeping and sending nothing |
+| GET | `/api/v1/nodes/{node_id}/power-schedule` | as the other reads: the power timetable of a transmitter and the level it asks for ([POWER_SCHEDULE.md](POWER_SCHEDULE.md)) |
+| PUT | `/api/v1/nodes/{node_id}/power-schedule` | administrator or technician: set it; off until `enabled` is true |
 | POST | `/api/v1/rds-live/preview` | administrator or technician: what a programme would send at another moment |
 | GET | `/api/v1/redundancy` | anyone who reaches the server; bearer `NEXUSWAVE_READ_TOKEN` when it is set: the main and backup chains ([REDUNDANCY.md](REDUNDANCY.md)) |
 | GET | `/api/v1/redundancy/{chain_id}/events` | as above: the switching events of one chain (`after`: only those with a higher `sequence`) |

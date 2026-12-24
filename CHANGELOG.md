@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 - Reading of RDS sources hardened: the connection goes to the address that was checked, the element named in an XML source is searched as plain text, and a file path is checked to stay inside the configured folder.
+- Power timetable of a transmitter (`docs/POWER_SCHEDULE.md`), in simulation: slots by hour, weekday and date, a ramp, a choice by hand until a moment and a configured maximum. Off until turned on; no order goes to a node and RF is never switched on.
 - Live texts of the RDS of a node (`docs/RDS_LIVE.md`): names (PS) and RadioTexts in turn with the time, the day and the frequency, data from MQTT, an HTTP address, the metadata of a stream, a file or a webhook, a weekly timetable with exceptions by date, messages by the clock and a preview of any moment. Every part can be switched off; off for every node until turned on. It never switches RF on, and no source changes TA, TP or PTY.
 ### Added
 
