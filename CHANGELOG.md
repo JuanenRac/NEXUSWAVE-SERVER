@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.0.4] - Monitoring service, backups and firewall in the installer
+
 ### Added
 
 - `deploy/update.py --screen-http`: plain HTTP for NEXUSWAVE-HMI-LOCAL, which does not speak HTTPS. Off unless asked for; port 18544, local network addresses only, only the routes the screen uses, requests of web pages refused; a read token is made if there is none, and it travels in clear. `--no-screen-http` removes it. Rehearsed in a container, not with a screen.
