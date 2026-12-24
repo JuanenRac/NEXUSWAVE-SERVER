@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- Installer: `--monitoring` runs NEXUSWAVE-MONITORING as a service (`nexuswave-monitoring.service`) with the ingest and read tokens only, with upgrade and `--rollback monitoring`; the signing tools take its package.
+- Installer: a daily backup of the settings and data (`nexuswave-backup.timer`, newest 14 kept, root only, not encrypted), and `backup.sh` to verify and restore it; a restore keeps what was there.
+- New `system.sh`: a firewall for the HTTPS port of NEXUSWAVE that never touches SSH or other ports, and Debian's automatic updates without restarts. Both are off until asked for.
+- New check in GitHub Actions (arm64 container, not the board): monitoring service, backup and restore, firewall seen from a second machine and automatic updates.
 - New check in GitHub Actions (arm64 container, not the board): an installation of the latest published release with accounts and a schedule is upgraded to this code, taken back and restored from a backup.
 - CodeQL workflow: newer pinned version of the CodeQL action.
 - Deployment guide: the example access list of the broker is now run against a real broker by NEXUSWAVE-TEST; it says how the RDS node signs in.

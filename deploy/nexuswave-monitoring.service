@@ -1,0 +1,28 @@
+# NEXUSWAVE-MONITORING as a service: reads the audio chain of the server and sends it the alarms. Settings in
+# /opt/nexuswave/etc/monitoring.env; limits in config/service.json of the installed version.
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
+[Unit]
+Description=NEXUSWAVE monitoring
+After=network-online.target nexuswave-server.service
+Wants=network-online.target
+
+[Service]
+User=nexuswave
+Group=nexuswave
+EnvironmentFile=/opt/nexuswave/etc/monitoring.env
+Environment=PYTHONPATH=/opt/nexuswave/monitoring/current/src
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/usr/bin/python3 -m nexuswave_monitoring serve --server ${NEXUSWAVE_MONITORING_SERVER} --chain --events /var/lib/nexuswave/monitoring/events.jsonl
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+# Inside the data folder of the server, so that a backup holds it too.
+StateDirectory=nexuswave/monitoring
+StateDirectoryMode=0700
+
+[Install]
+WantedBy=multi-user.target

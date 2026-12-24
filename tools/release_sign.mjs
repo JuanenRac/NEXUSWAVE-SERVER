@@ -3,7 +3,7 @@
 // run, checks them and signs the package with tools/sign_package.mjs. It publishes nothing and never prints the key.
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 //
-//   node tools/release_sign.mjs --component server|studio (--run RUN_ID | --folder DIR) --out DIR [--key FILE]
+//   node tools/release_sign.mjs --component server|studio|monitoring (--run RUN_ID | --folder DIR) --out DIR [--key FILE]
 //
 // --key defaults to the NEXUSWAVE_UPDATE_KEY variable. With --run the build is downloaded with gh and its attestation checked.
 // --out receives what the release carries: the packages, SHA256SUMS, build-manifest.json and the .sig.json of the package.
@@ -28,7 +28,13 @@ for (let i = 0; i < args.length; i += 2) {
 }
 const { component, run, folder, out } = options;
 const key = options.key ?? process.env.NEXUSWAVE_UPDATE_KEY;
-if (component !== "server" && component !== "studio") fail("--component is server or studio");
+// Written out: no expression is built from what came on the command line.
+const PACKAGES = {
+  server: /^nexuswave-server-[0-9]+\.[0-9]+\.[0-9]+\.tgz$/,
+  studio: /^nexuswave-studio-[0-9]+\.[0-9]+\.[0-9]+\.tgz$/,
+  monitoring: /^nexuswave-monitoring-[0-9]+\.[0-9]+\.[0-9]+\.tgz$/,
+};
+if (component === undefined || !Object.hasOwn(PACKAGES, component)) fail("--component is server, studio or monitoring");
 if ((run === undefined) === (folder === undefined)) fail("give one of --run and --folder");
 if (out === undefined) fail("--out is needed");
 if (!key || !existsSync(key)) fail("no key file: --key or NEXUSWAVE_UPDATE_KEY");
@@ -59,9 +65,7 @@ try {
     if (createHash("sha256").update(readFileSync(join(source, match[2]))).digest("hex") !== match[1]) throw new Error(`${match[2]} does not match SHA256SUMS`);
     names.push(match[2]);
   }
-  // Written out: no expression is built from what came on the command line.
-  const wanted = component === "server" ? /^nexuswave-server-[0-9]+\.[0-9]+\.[0-9]+\.tgz$/ : /^nexuswave-studio-[0-9]+\.[0-9]+\.[0-9]+\.tgz$/;
-  const packages = names.filter((name) => wanted.test(name));
+  const packages = names.filter((name) => PACKAGES[component].test(name));
   if (packages.length !== 1) throw new Error(`expected one nexuswave-${component} package, found ${packages.length}`);
   const files = [...names, "SHA256SUMS", ...(existsSync(join(source, "build-manifest.json")) ? ["build-manifest.json"] : [])];
   if (run !== undefined) {

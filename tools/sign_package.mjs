@@ -4,7 +4,7 @@
 //
 //   node tools/sign_package.mjs --new-key FILE                  makes a key and prints the public half for the machine
 //   node tools/sign_package.mjs --key FILE --public             prints the public half of a key
-//   node tools/sign_package.mjs --key FILE PACKAGE.tgz          writes PACKAGE.tgz.sig.json (PACKAGE: nexuswave-<server|studio>-X.Y.Z.tgz)
+//   node tools/sign_package.mjs --key FILE PACKAGE.tgz          writes PACKAGE.tgz.sig.json (PACKAGE: nexuswave-<server|studio|monitoring>-X.Y.Z.tgz)
 
 import { createHash, createPrivateKey, createPublicKey, generateKeyPairSync, sign } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -27,8 +27,8 @@ if (args[0] === "--new-key" && args.length === 2) {
   if (args[2] === "--public") {
     console.log(`NEXUSWAVE_UPDATE_PUBLIC_KEY=${publicHex(key)}`);
   } else {
-    const match = /^nexuswave-(server|studio)-([0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6})\.tgz$/.exec(basename(args[2]));
-    if (match === null) fail("the package is named nexuswave-server-X.Y.Z.tgz or nexuswave-studio-X.Y.Z.tgz");
+    const match = /^nexuswave-(server|studio|monitoring)-([0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6})\.tgz$/.exec(basename(args[2]));
+    if (match === null) fail("the package is named nexuswave-server-X.Y.Z.tgz, nexuswave-studio-X.Y.Z.tgz or nexuswave-monitoring-X.Y.Z.tgz");
     const [, component, version] = match;
     const sha256 = createHash("sha256").update(readFileSync(args[2])).digest("hex");
     const signature = sign(null, Buffer.from(`nexuswave-pkg/1|${component}|${version}|${sha256}`), key).toString("hex");
