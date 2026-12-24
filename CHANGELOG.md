@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.0.5] - Reading history of the nodes and the chain
+
 ### Added
 
 - Level meters of the chain: a node may report peak and RMS of its input, silence, clipped samples and deviation, pilot and RDS of the composite, and say that its values are simulated. `GET /api/v1/chain?detail=meters` gives them; without the query the answer has the same fields as before, and it is marked as simulated when any node says so. The history marks those readings as simulated, the screen service lets the query through, and the simulation of the server has meters too.
