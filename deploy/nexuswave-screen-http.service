@@ -1,0 +1,21 @@
+# NEXUSWAVE - plain HTTP for the screen, local network only. Off unless update.py --screen-http installs it.
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
+[Unit]
+Description=NEXUSWAVE plain HTTP for the screen
+After=network-online.target nexuswave-server.service
+Wants=network-online.target
+
+[Service]
+DynamicUser=true
+EnvironmentFile=/opt/nexuswave/etc/screen.env
+ExecStart=/usr/bin/node /opt/nexuswave/screen/screen-http.mjs
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+
+[Install]
+WantedBy=multi-user.target

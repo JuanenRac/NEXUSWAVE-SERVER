@@ -6,6 +6,8 @@
     sudo python3 deploy/update.py --lan --apply        # install, or update what is installed
     sudo python3 deploy/update.py --rollback --apply   # back to the version before
     sudo python3 deploy/update.py --check              # only look at what is installed (changes nothing)
+    sudo python3 deploy/update.py --screen-http --apply      # also: plain HTTP on the local network for the screen
+    sudo python3 deploy/update.py --no-screen-http --apply   # and off again
 
 Without --apply it downloads and prints the plan and changes nothing on the machine. It takes the server, its installer and
 Studio from their latest releases, not from the main branch, and NEXUSWAVE-MONITORING when its release is signed and the
@@ -13,6 +15,11 @@ installer can run it. Without Node.js 22 on the machine it brings its own into /
 SHASUMS256.txt); the one of the system is left alone. The installer of the release does the work: it verifies each
 signature with the key below and puts the previous version back when the new one does not answer. After --apply the
 checks run by themselves. Nothing here can make the equipment transmit.
+
+--screen-http is off unless asked for. NEXUSWAVE-HMI-LOCAL speaks plain HTTP only: it adds a small service on port 18544
+that answers only addresses of the local network and only the routes the screen uses (screen-http.mjs beside this file),
+and makes a read token if there is none. That token, and the password of whoever signs in on the screen, cross the network
+in clear. It stays on across updates until --no-screen-http.
 """
 from __future__ import annotations
 
@@ -22,11 +29,14 @@ import json
 import os
 import platform
 import re
+import secrets
 import shutil
+import socket
 import ssl
 import subprocess
 import sys
 import tarfile
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -39,6 +49,9 @@ PREFIX = Path("/opt/nexuswave")
 UNITS = Path("/etc/systemd/system")
 API_PORT = 18190
 HTTPS_PORT = 18543
+SCREEN_PORT = 18544
+SCREEN_UNIT = "nexuswave-screen-http.service"
+HERE = Path(__file__).resolve().parent
 
 
 class Stop(Exception):
@@ -149,6 +162,93 @@ def node_arguments(work: Path, apply: bool) -> list[str]:
     return ["--node", str(get_node(work, PREFIX / "runtime" if apply else work / "runtime"))]
 
 
+# ---------------------------------------------------------------- plain HTTP for the screen
+def systemctl(*arguments: str) -> None:
+    if subprocess.run(["systemctl", *arguments], check=False).returncode != 0:
+        raise Stop(f"systemctl {' '.join(arguments)} failed")
+
+
+def with_read_token(text: str) -> str | None:
+    """server.env with a read token made here; None when it already has one."""
+    if re.search(r"^NEXUSWAVE_READ_TOKEN=.+$", text, flags=re.MULTILINE):
+        return None
+    line = f"NEXUSWAVE_READ_TOKEN={secrets.token_hex(12)}"
+    text, found = re.subn(r"^NEXUSWAVE_READ_TOKEN=$", line, text, flags=re.MULTILINE)
+    return text if found else text + ("" if text.endswith("\n") else "\n") + line + "\n"
+
+
+def server_node() -> str:
+    found = re.search(r"^ExecStart=(\S+)", read(UNITS / "nexuswave-server.service"), flags=re.MULTILINE)
+    if found is None:
+        raise Stop("NEXUSWAVE is not installed here")
+    return found.group(1)
+
+
+def screen_on() -> None:
+    """Installs or renews the screen service. The port is asked for before anything is written."""
+    node = server_node()
+    if not (UNITS / SCREEN_UNIT).is_file():
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+            probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            try:
+                probe.bind(("0.0.0.0", SCREEN_PORT))
+            except OSError as error:
+                raise Stop(f"port {SCREEN_PORT} is not free ({error.strerror})") from error
+    os.umask(0o022)
+    env = PREFIX / "etc" / "server.env"
+    text = with_read_token(env.read_text(encoding="utf-8"))
+    if text is not None:
+        env.write_text(text, encoding="utf-8")  # the file keeps its owner and mode
+        systemctl("restart", "nexuswave-server.service")
+        say("a read token was made for the screen (not printed)")
+    (PREFIX / "screen").mkdir(mode=0o755, exist_ok=True)
+    shutil.copyfile(HERE / "screen-http.mjs", PREFIX / "screen" / "screen-http.mjs")
+    (PREFIX / "screen" / "screen-http.mjs").chmod(0o644)
+    api = setting("server.env", "NEXUSWAVE_PORT", str(API_PORT))
+    (PREFIX / "etc" / "screen.env").write_text(
+        f"NEXUSWAVE_SCREEN_PORT={SCREEN_PORT}\nNEXUSWAVE_SCREEN_UPSTREAM=http://127.0.0.1:{api}\n", encoding="utf-8")
+    unit = (HERE / SCREEN_UNIT).read_text(encoding="utf-8").replace("ExecStart=/usr/bin/node ", f"ExecStart={node} ")
+    (UNITS / SCREEN_UNIT).write_text(unit, encoding="utf-8")
+    systemctl("daemon-reload")
+    systemctl("enable", SCREEN_UNIT)
+    systemctl("restart", SCREEN_UNIT)
+    # A restarted service needs a moment to listen, and the server behind it too.
+    for _ in range(30):
+        if answer(f"http://127.0.0.1:{SCREEN_PORT}/healthz")[0] == 200:
+            break
+        time.sleep(1)
+
+
+def screen_off() -> None:
+    """Removes the screen service; the read token stays, other programs may use it."""
+    if not (UNITS / SCREEN_UNIT).is_file():
+        say("plain HTTP for the screen is not installed")
+        return
+    systemctl("disable", "--now", SCREEN_UNIT)
+    for path in (UNITS / SCREEN_UNIT, PREFIX / "etc" / "screen.env", PREFIX / "screen" / "screen-http.mjs"):
+        path.unlink(missing_ok=True)
+    systemctl("daemon-reload")
+    say("plain HTTP for the screen is off")
+
+
+def screen_step(wanted: bool | None, apply: bool) -> None:
+    """True: on; False: off; None: an installed one is renewed, nothing else."""
+    installed = (UNITS / SCREEN_UNIT).is_file()
+    if wanted is None and not installed:
+        return
+    if not apply:
+        say(f"plain HTTP for the screen on port {SCREEN_PORT} would be {'removed' if wanted is False else 'installed or renewed'}")
+        return
+    if wanted is False:
+        screen_off()
+        return
+    screen_on()
+    say(f"WARNING: plain HTTP on port {SCREEN_PORT} for the screen, local network only. The read token and the passwords typed "
+        "on the screen travel in clear; use a trusted network. Off again: --no-screen-http --apply")
+    say("on the screen: the address of this machine, port 18544, and the read token, shown by: "
+        "sudo sed -n 's/^NEXUSWAVE_READ_TOKEN=//p' /opt/nexuswave/etc/server.env")
+
+
 # ---------------------------------------------------------------- checks
 def answer(url: str, context: ssl.SSLContext | None = None) -> tuple[int, bytes]:
     try:
@@ -195,7 +295,7 @@ def checks() -> list[tuple[bool, str]]:
     if not server:
         return [(False, f"NEXUSWAVE is not installed here ({PREFIX}/server/current)")]
     add(True, "installed: " + ", ".join(f"{name} {running(name)}" for name in ("server", "studio", "monitoring") if running(name)))
-    for name in ("server", "web", "maintenance", "monitoring"):
+    for name in ("server", "web", "maintenance", "monitoring", "screen-http"):
         if (UNITS / f"nexuswave-{name}.service").is_file():
             state = subprocess.run(["systemctl", "is-active", f"nexuswave-{name}.service"], capture_output=True, text=True, check=False)
             add(state.stdout.strip() == "active", f"service nexuswave-{name}: {state.stdout.strip() or 'unknown'}")
@@ -222,6 +322,11 @@ def checks() -> list[tuple[bool, str]]:
         add(status == 200 and b"<!doctype html" in body.lower(), f"Studio answers: {status or 'no answer'}")
     status, _ = answer(f"{base}/api/v1/nodes", context)
     add(status == 401, f"reading without signing in is refused: {status or 'no answer'}")
+    if (UNITS / SCREEN_UNIT).is_file():
+        status, _ = answer(f"http://127.0.0.1:{SCREEN_PORT}/healthz")
+        add(status == 200, f"plain HTTP for the screen on port {SCREEN_PORT} (ON, in clear): {status or 'no answer'}")
+        status, _ = answer(f"http://127.0.0.1:{SCREEN_PORT}/api/v1/users")
+        add(status == 404, f"routes the screen does not use are not offered there: {status or 'no answer'}")
     if host.startswith("127."):
         add(True, "note: HTTPS listens on this machine only (--lan on the first installation opens it to the network)")
     return results
@@ -257,6 +362,10 @@ def parser() -> argparse.ArgumentParser:
     mode.add_argument("--check", action="store_true", help="only check what is installed")
     p.add_argument("--lan", action="store_true", help="HTTPS answers the network (first installation)")
     p.add_argument("--name", action="append", default=[], help="one more name or address for the certificate (first installation)")
+    screen = p.add_mutually_exclusive_group()
+    screen.add_argument("--screen-http", dest="screen", action="store_true", default=None,
+                        help="plain HTTP on the local network for the screen (off unless asked for)")
+    screen.add_argument("--no-screen-http", dest="screen", action="store_false", help="turn it off")
     p.add_argument("--work", help="folder for the downloads")
     return p
 
@@ -296,8 +405,11 @@ def main(arguments: list[str] | None = None) -> int:
             command += ["--lan"] if options.lan else []
             command += [item for name in options.name for item in ("--name", name)]
         code = subprocess.run(command + (["--apply"] if options.apply else []), check=False).returncode
-        if code != 0 or not options.apply:
+        if code != 0:
             return code
+        screen_step(options.screen, options.apply)
+        if not options.apply:
+            return 0
         return 0 if check_and_report() else 1
     except (Stop, OSError, tarfile.TarError) as error:
         print(f"[nexuswave] ERROR: {error}", file=sys.stderr)

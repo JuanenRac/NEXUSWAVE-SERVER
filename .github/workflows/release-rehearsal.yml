@@ -9,6 +9,8 @@ on:
   pull_request:
     paths:
       - "deploy/update.py"
+      - "deploy/screen-http.mjs"
+      - "deploy/nexuswave-screen-http.service"
       - "tests/release/**"
       - ".github/workflows/release-rehearsal.yml"
   workflow_dispatch:
