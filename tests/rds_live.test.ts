@@ -50,6 +50,17 @@ test("only the texts are rewritten, never the flags, the type or the other netwo
   assert.equal(compose(programme(), [], noon).settings, BASE);
 });
 
+test("the live texts keep the inputs, the free groups and the timetable of the node", () => {
+  const more = "schedule=1\nuecp=1\nnow_playing=1\nfree_group=8A:1F:1234:ABCD\nslot.days=1\nslot.ps=SLOT\nslot.radiotext=of the node\nslot.pty=4\n";
+  const made = compose(
+    programme({ settings: BASE.replace("eon.pi", `${more}eon.pi`), sources: [source({ type: "webhook", ps_template: "{artist}", rt_template: "{title}" })] }),
+    [{ source: source({ type: "webhook" }), value: { artist: "Band", title: "Song", text: "" } }],
+    noon,
+  );
+  assert.ok(made.settings.includes(more));
+  assert.ok(made.settings.split("\n").includes("radiotext=Song"));
+});
+
 test("names longer than eight characters go in blocks of words", () => {
   assert.deepEqual(packWords("The Rolling Stones live"), ["The", "Rolling", "Stones", "live"]);
   assert.deepEqual(packWords("a b c abcdefghij"), ["a b c", "abcdefgh", "ij"]);

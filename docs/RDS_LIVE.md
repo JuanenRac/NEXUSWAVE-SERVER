@@ -18,6 +18,12 @@ One JSON object for each node, read and written whole (`GET` and `PUT /api/v1/no
 
 Order of precedence for a text: a message by the clock, then the list (of the slot that rules, or the default one), then the sources by priority (a lower number first), then their fallback, then the settings as written.
 
+## Inputs and timetable of the node
+
+The settings text may also carry what the node itself does while on air: its timetable (`schedule`, `slot.*`), free groups and open data applications (`free_group`, `oda`) and the "now playing" and UECP inputs (`now_playing*`, `uecp*`); the keys are those of `docs/LIVE.md` of NEXUSWAVE-AUDIO-DSP. The server passes them on as written, both here and in `POST /api/v1/nodes/{node_id}/rds`; the node checks them. On the node, its timetable, "now playing" and UECP rule over the texts the server composes.
+
+The "now playing" and UECP inputs have **no password** and are off unless the settings turn them on. Set the allowed address (`now_playing_allow`, `uecp_allow`) or keep their ports inside a trusted network. Who may send settings may turn them on.
+
 ## Placeholders
 
 | Placeholder | Value |

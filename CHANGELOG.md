@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- RDS settings with the timetable of the node, free groups, open data applications and the "now playing" and UECP inputs are passed on as written, by the order `rds.apply` and by the live texts; documented in `docs/RDS_LIVE.md` with the warning that those inputs have no password. Tried with a simulated node only.
 - `deploy/update.py --monitoring-web` turns on the web page of NEXUSWAVE-MONITORING over HTTPS on port 18195, with a certificate of its own handed to the service by systemd; `--no-monitoring-web` turns it off. Off unless asked for, and it needs the monitoring service installed. Rehearsed in a container, not on the board.
 - What the node of a transmitter reported (`GET /api/v1/nodes/{node_id}/power-schedule`) also gives its frequency (`frequency_mhz`) and whether it takes power orders (`power_control`, null until the node has sent its capabilities). Tried with simulated nodes only.
 - Power of a transmitter: a fault, an open interlock or mute (of the node or chosen by the operator) come before the timetable and hold it at 0 W. With `send` (off by default) the level goes to the node as `transmitter.power.set`, and `POST /api/v1/nodes/{node_id}/power` sends one by hand. The node's own maximum wins, and no order switches RF on. Level changes carry their reason and are kept across restarts. Tried with a simulated node only.
