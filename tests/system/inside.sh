@@ -20,6 +20,8 @@ active() {
 call() { curl -fsS --retry 30 --retry-delay 1 --retry-connrefused --cacert "$ca" "$@"; }
 admin() { sed -n 's/^NEXUSWAVE_ADMIN_TOKEN=//p' /opt/nexuswave/etc/server.env; }
 get() { call -H "authorization: Bearer $(admin)" "$url/api/v1/$1"; }
+# Alarms are read with the read token: the administrator token is for the administration.
+alarms() { call -H "authorization: Bearer $(sed -n 's/^NEXUSWAVE_READ_TOKEN=//p' /opt/nexuswave/etc/server.env)" "$url/api/v1/alarms"; }
 accounts() { get users | jq -c '[.users[].name] | sort'; }
 add_account() {
   call -H "authorization: Bearer $(admin)" -H 'content-type: application/json' \
@@ -72,14 +74,14 @@ part_monitoring() {
   sleep 6
   sed -i '/^NEXUSWAVE_SIMULATE_CHAIN=/d' /opt/nexuswave/etc/server.env
   systemctl restart nexuswave-server
-  local alarms=""
+  local lost=""
   for _ in $(seq 1 60); do
-    alarms="$(get alarms | jq -c '[.active[] | select(.code == "telemetry_lost")]')"
-    [ "$(jq length <<<"$alarms")" -lt 2 ] || break
+    # The front answers 502 while the server is starting.
+    if lost="$(alarms 2>/dev/null | jq -c '[.active[] | select(.code == "telemetry_lost")]')" && [ -n "$lost" ] && [ "$(jq length <<<"$lost")" -ge 2 ]; then break; fi
     sleep 1
   done
-  has "$alarms" audio-dsp-sim "the alarm of the monitoring"
-  has "$alarms" "[simulated]" "the mark of a simulated reading"
+  has "$lost" audio-dsp-sim "the alarm of the monitoring"
+  has "$lost" "[simulated]" "the mark of a simulated reading"
   [ -s /var/lib/nexuswave/monitoring/events.jsonl ] || die "no events were kept"
 }
 
