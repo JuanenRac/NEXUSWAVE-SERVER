@@ -214,6 +214,22 @@ test("every operation of the contract succeeds with an answer of the declared sh
   assert.equal((await call("GET /api/v1/emission", { auth: READ })).body.available, true);
   assert.equal((await call("GET /api/v1/emission", { auth: READ, query: "?limit=0" })).status, 400);
 
+  const node = { node_id: "rds-1" };
+  const programme = {
+    enabled: true, off: [], settings: "nexuswave-rds=1\npi=E2C1\n", language: "es", frequency_mhz: 101.5, override: null, delay_s: 0,
+    text_case: "keep", replace: [{ find: "a", with: "b" }],
+    radiotext: [{ text: "hello", by: "count", amount: 2, every: 1, enabled: true }],
+    ps: [{ enabled: true, text: "{freq_fm}", seconds: 5, align: "center" }],
+    sources: [{ id: "hook", enabled: true, type: "webhook", priority: 0, rt_template: "{title}", refresh_s: 10, max_age_s: 60, blocked: [] }],
+    interrupts: [{ enabled: false, from: "10:00", to: "11:00", days: [1], radiotext: "news" }],
+    slots: [{ name: "night", enabled: true, days: [], from: "22:00", to: "06:00", priority: 1, ps: [], radiotext: [], sources: [] }],
+  };
+  await call("PUT /api/v1/nodes/{node_id}/rds-live", { auth: admin, params: node, body: programme });
+  await call("POST /api/v1/nodes/{node_id}/rds-live/sources/{source_id}/value", { auth: admin, params: { ...node, source_id: "hook" }, body: { title: "Song" } });
+  await call("GET /api/v1/nodes/{node_id}/rds-live", { auth: admin, params: node });
+  await call("POST /api/v1/rds-live/preview", { auth: admin, body: { at_ms: 1_800_000_000_000, programme } });
+  await call("POST /api/v1/rds-sources/test", { auth: admin, body: { source: programme.sources[0] } });
+
   await call("GET /api/v1/users", { auth: admin });
   await call("PATCH /api/v1/users/{name}", { auth: admin, params: { name: "observer-1" }, body: { role: "observer" } });
   await call("GET /api/v1/audit", { auth: admin, query: "?limit=1000" });

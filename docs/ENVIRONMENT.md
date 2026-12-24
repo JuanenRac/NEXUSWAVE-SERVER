@@ -28,6 +28,8 @@ See `.env.example`. A wrong value stops the server at start.
 | `NEXUSWAVE_REDUNDANCY_CONFIG` | empty: the default switch settings | [REDUNDANCY.md](REDUNDANCY.md) |
 | `NEXUSWAVE_SIMULATE_AUTOMATION` | off | [AUTOMATION.md](AUTOMATION.md) |
 | `NEXUSWAVE_COMMAND_ACK_MS` | 5000 | [ALARMS_AND_COMMANDS.md](ALARMS_AND_COMMANDS.md) |
+| `NEXUSWAVE_RDS_SOURCE_DIR` | empty: no file sources | [RDS_LIVE.md](RDS_LIVE.md) |
+| `NEXUSWAVE_RDS_ALLOWED_HOSTS` | empty | [RDS_LIVE.md](RDS_LIVE.md) |
 | `NEXUSWAVE_UPDATE`, `NEXUSWAVE_UPDATE_SIMULATE`, `NEXUSWAVE_MAINT_SOCKET` | off, off, `/run/nexuswave-maintenance/helper.sock` | [UPDATES.md](UPDATES.md) |
 | `NEXUSWAVE_RESTART` | off | below |
 | `NEXUSWAVE_SESSIONS_PER_ACCOUNT` | 16 | below |

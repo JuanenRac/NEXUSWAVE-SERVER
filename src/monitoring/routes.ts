@@ -6,7 +6,7 @@ import { address, allow, type Accounts } from "../accounts/guard";
 import { FailureLimiter } from "../limiter";
 import type { AlarmStore } from "./alarms";
 import { COMMAND_NAMES, DEFAULT_TIMEOUT_MS, MAX_TIMEOUT_MS, MIN_TIMEOUT_MS, RDS_APPLY, RF_ON, TECHNICIAN_ONLY, type CommandCenter, type CommandName } from "./commands";
-import { isRdsText } from "./rds";
+import { isRdsText } from "../rds/rds";
 
 export interface MonitoringOptions {
   alarms: AlarmStore;

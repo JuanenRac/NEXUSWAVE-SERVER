@@ -41,6 +41,11 @@
 | POST | `/api/v1/nodes/{node_id}/commands` | administrator, technician or operator: an order to a node over MQTT; `transmitter.start` needs `confirm` |
 | GET | `/api/v1/commands` | administrator, technician or operator |
 | POST | `/api/v1/nodes/{node_id}/rds` | administrator, technician or operator: the RDS settings of a station, sent to an RDS node over MQTT |
+| GET | `/api/v1/nodes/{node_id}/rds-live` | administrator, technician or operator: the live texts of the RDS of a node and what they are doing ([RDS_LIVE.md](RDS_LIVE.md)) |
+| PUT | `/api/v1/nodes/{node_id}/rds-live` | administrator or technician: set them; off until `enabled` is true |
+| POST | `/api/v1/nodes/{node_id}/rds-live/sources/{source_id}/value` | administrator, technician or operator: the value of a webhook source |
+| POST | `/api/v1/rds-sources/test` | administrator or technician: read a source once, keeping and sending nothing |
+| POST | `/api/v1/rds-live/preview` | administrator or technician: what a programme would send at another moment |
 | GET | `/api/v1/redundancy` | anyone who reaches the server; bearer `NEXUSWAVE_READ_TOKEN` when it is set: the main and backup chains ([REDUNDANCY.md](REDUNDANCY.md)) |
 | GET | `/api/v1/redundancy/{chain_id}/events` | as above: the switching events of one chain (`after`: only those with a higher `sequence`) |
 | POST | `/api/v1/redundancy/{chain_id}/override` | administrator, technician or operator: select the `main` or `backup` leg by hand |

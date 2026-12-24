@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Live texts of the RDS of a node (`docs/RDS_LIVE.md`): names (PS) and RadioTexts in turn with the time, the day and the frequency, data from MQTT, an HTTP address, the metadata of a stream, a file or a webhook, a weekly timetable with exceptions by date, messages by the clock and a preview of any moment. Every part can be switched off; off for every node until turned on. It never switches RF on, and no source changes TA, TP or PTY.
 ### Added
 
 - The hours the history of readings is kept can be changed while the server runs (`GET` and `PUT /api/v1/history-settings`, administrator or technician), up to what the disk and the memory allow and never over 720. It starts at 24 hours, the choice survives a restart, and a shorter time deletes the older readings.

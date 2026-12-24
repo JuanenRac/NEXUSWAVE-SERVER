@@ -3839,6 +3839,587 @@
         ]
       }
     },
+    "/api/v1/nodes/{node_id}/rds-live": {
+      "get": {
+        "summary": "Live texts of the RDS of a node",
+        "description": "The programme and what it is doing now.",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "adminToken": []
+          }
+        ],
+        "x-nexuswave-roles": [
+          "admin",
+          "technician",
+          "operator"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RdsLive"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The account has not the role (`forbidden`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (`not_found`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many wrong attempts from this address (`too_many_attempts`); or over the request limit of the server (`rate_limited`); `Retry-After` gives the seconds to wait",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No MQTT broker is connected (`no_broker`), or neither an administrator token nor account exists (`admin_disabled`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "node_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+            }
+          }
+        ]
+      },
+      "put": {
+        "summary": "Set the live texts of a node",
+        "description": "Off for every node until `enabled` is true. When on, the server composes the settings and sends them as `rds.apply` when they change, not more often than every five seconds; a source never changes TA, TP or PTY, and nothing switches RF on.",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "adminToken": []
+          }
+        ],
+        "x-nexuswave-roles": [
+          "admin",
+          "technician"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RdsLive"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The account has not the role (`forbidden`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A body that is not accepted (`rejected`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "No room for another node (`full`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body is too large (`payload_too_large`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many wrong attempts from this address (`too_many_attempts`); or over the request limit of the server (`rate_limited`); `Retry-After` gives the seconds to wait",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No MQTT broker is connected (`no_broker`), or neither an administrator token nor account exists (`admin_disabled`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RdsProgramme"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "node_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/nodes/{node_id}/rds-live/sources/{source_id}/value": {
+      "post": {
+        "summary": "Bring a value to a webhook source",
+        "description": "The value of a source of type `webhook`, sent by a playout or an automation system.",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "adminToken": []
+          }
+        ],
+        "x-nexuswave-roles": [
+          "admin",
+          "technician",
+          "operator"
+        ],
+        "responses": {
+          "202": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RdsSourceAccepted"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The account has not the role (`forbidden`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A body that is not accepted (`rejected`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (`not_found`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body is too large (`payload_too_large`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many wrong attempts from this address (`too_many_attempts`); or over the request limit of the server (`rate_limited`); `Retry-After` gives the seconds to wait",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No MQTT broker is connected (`no_broker`), or neither an administrator token nor account exists (`admin_disabled`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RdsSourceValue"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "node_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+            }
+          },
+          {
+            "name": "source_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/rds-sources/test": {
+      "post": {
+        "summary": "Try a source",
+        "description": "Reads the source once and says what it gives and what it would become. Nothing is kept or sent. An MQTT source answers from the last message received on a topic in use.",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "adminToken": []
+          }
+        ],
+        "x-nexuswave-roles": [
+          "admin",
+          "technician"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RdsSourceTestResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The account has not the role (`forbidden`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A body that is not accepted (`rejected`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body is too large (`payload_too_large`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many wrong attempts from this address (`too_many_attempts`); or over the request limit of the server (`rate_limited`); `Retry-After` gives the seconds to wait",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No MQTT broker is connected (`no_broker`), or neither an administrator token nor account exists (`admin_disabled`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RdsSourceTest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/rds-live/preview": {
+      "post": {
+        "summary": "What the live texts would be at another moment",
+        "description": "Composes a programme at `at_ms` without reading any source. Nothing is kept or sent.",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "adminToken": []
+          }
+        ],
+        "x-nexuswave-roles": [
+          "admin",
+          "technician"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RdsPreview"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The account has not the role (`forbidden`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A body that is not accepted (`rejected`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body is too large (`payload_too_large`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many wrong attempts from this address (`too_many_attempts`); or over the request limit of the server (`rate_limited`); `Retry-After` gives the seconds to wait",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No MQTT broker is connected (`no_broker`), or neither an administrator token nor account exists (`admin_disabled`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RdsPreviewRequest"
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/redundancy": {
       "get": {
         "summary": "State of each main and backup chain: selected leg, mode, locks and health of the legs",
@@ -7174,6 +7755,806 @@
               "$ref": "#/components/schemas/EmissionEntry"
             },
             "description": "Newest first."
+          }
+        }
+      },
+      "RdsSource": {
+        "type": "object",
+        "required": [
+          "id",
+          "enabled",
+          "type",
+          "priority",
+          "refresh_s",
+          "max_age_s",
+          "blocked"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,31}$"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "mqtt",
+              "http",
+              "webhook",
+              "icy",
+              "file"
+            ],
+            "description": "`mqtt`: `topic`. `http` (JSON, XML or a line of text) and `icy` (metadata of an audio stream): `url`. `file`: `file`, a name inside the folder of the server. `webhook`: nothing; the value is sent to the server."
+          },
+          "priority": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9,
+            "description": "A lower number goes first."
+          },
+          "url": {
+            "type": "string",
+            "maxLength": 512,
+            "description": "HTTPS, without user or password. Addresses inside the network of the server are refused unless the administrator allowed the host."
+          },
+          "topic": {
+            "type": "string",
+            "maxLength": 128,
+            "description": "Without wildcards, not under `nexuswave/`."
+          },
+          "file": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "field": {
+            "type": "string",
+            "maxLength": 128,
+            "description": "Path of names into the JSON or XML, separated by points."
+          },
+          "ps_template": {
+            "type": "string",
+            "maxLength": 128,
+            "description": "`{artist}`, `{title}`, `{text}`, `{name}`, `{date}`, `{time}`."
+          },
+          "rt_template": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "refresh_s": {
+            "type": "integer",
+            "minimum": 5,
+            "maximum": 3600
+          },
+          "max_age_s": {
+            "type": "integer",
+            "minimum": 10,
+            "maximum": 86400,
+            "description": "An older value is not used."
+          },
+          "fallback": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "Used when there is no current value."
+          },
+          "blocked": {
+            "type": "array",
+            "maxItems": 32,
+            "items": {
+              "type": "string",
+              "maxLength": 32
+            },
+            "description": "A value with one of these words is not used."
+          }
+        }
+      },
+      "RdsInterrupt": {
+        "type": "object",
+        "required": [
+          "enabled",
+          "from",
+          "to",
+          "days"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "from": {
+            "type": "string",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+          },
+          "to": {
+            "type": "string",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+          },
+          "days": {
+            "type": "array",
+            "maxItems": 7,
+            "items": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 6
+            },
+            "description": "0 is Sunday; empty: every day."
+          },
+          "date_from": {
+            "type": "string",
+            "format": "date"
+          },
+          "date_to": {
+            "type": "string",
+            "format": "date"
+          },
+          "ps": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "radiotext": {
+            "type": "string",
+            "maxLength": 128
+          }
+        }
+      },
+      "RdsRotation": {
+        "type": "object",
+        "required": [
+          "text",
+          "by",
+          "amount",
+          "every",
+          "enabled"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 128,
+            "description": "With placeholders; `{now}` is what the sources give, and the item is skipped when they give nothing."
+          },
+          "by": {
+            "type": "string",
+            "enum": [
+              "time",
+              "count"
+            ],
+            "description": "`time`: `amount` seconds, 10 to 3600. `count`: `amount` complete transmissions, 1 to 100; the server estimates their time."
+          },
+          "amount": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3600
+          },
+          "every": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10,
+            "description": "Takes its turn once every this many rounds."
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "date_from": {
+            "type": "string",
+            "format": "date"
+          },
+          "date_to": {
+            "type": "string",
+            "format": "date"
+          },
+          "from": {
+            "type": "string",
+            "maxLength": 5
+          },
+          "to": {
+            "type": "string",
+            "maxLength": 5
+          }
+        }
+      },
+      "RdsNameFrame": {
+        "type": "object",
+        "required": [
+          "enabled",
+          "text",
+          "seconds",
+          "align"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "`{name}`, `{hhmm}`, `{weekday}`, `{wd}`, `{daymonth}`, `{now}`; cut to eight characters."
+          },
+          "seconds": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 60
+          },
+          "align": {
+            "type": "string",
+            "enum": [
+              "left",
+              "center",
+              "right"
+            ]
+          }
+        }
+      },
+      "RdsSlot": {
+        "type": "object",
+        "required": [
+          "name",
+          "enabled",
+          "days",
+          "from",
+          "to",
+          "priority",
+          "ps",
+          "radiotext",
+          "sources"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "days": {
+            "type": "array",
+            "maxItems": 7,
+            "items": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 6
+            },
+            "description": "0 is Sunday; empty: every day."
+          },
+          "from": {
+            "type": "string",
+            "maxLength": 5
+          },
+          "to": {
+            "type": "string",
+            "maxLength": 5,
+            "description": "Not after `from`: the slot passes midnight."
+          },
+          "date_from": {
+            "type": "string",
+            "format": "date"
+          },
+          "date_to": {
+            "type": "string",
+            "format": "date"
+          },
+          "priority": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9,
+            "description": "A lower number goes first."
+          },
+          "ps": {
+            "type": "array",
+            "maxItems": 16,
+            "items": {
+              "$ref": "#/components/schemas/RdsNameFrame"
+            }
+          },
+          "radiotext": {
+            "type": "array",
+            "maxItems": 16,
+            "items": {
+              "$ref": "#/components/schemas/RdsRotation"
+            }
+          },
+          "sources": {
+            "type": "array",
+            "maxItems": 8,
+            "items": {
+              "type": "string",
+              "maxLength": 32
+            },
+            "description": "The sources in use during the slot."
+          },
+          "pty": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 30
+          },
+          "tp": {
+            "type": "boolean"
+          },
+          "ta": {
+            "type": "boolean"
+          }
+        }
+      },
+      "RdsPreviewRequest": {
+        "type": "object",
+        "required": [
+          "at_ms",
+          "programme"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "at_ms": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "programme": {
+            "$ref": "#/components/schemas/RdsProgramme"
+          }
+        }
+      },
+      "RdsPreview": {
+        "type": "object",
+        "required": [
+          "slot",
+          "ps",
+          "radiotext",
+          "settings"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "slot": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ps": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "radiotext": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "settings": {
+            "type": "string"
+          }
+        }
+      },
+      "RdsTurn": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "required": [
+          "index",
+          "left_s",
+          "left_count"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "index": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 15
+          },
+          "left_s": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "left_count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          }
+        },
+        "description": "The RadioText of the list on air."
+      },
+      "RdsProgramme": {
+        "type": "object",
+        "required": [
+          "enabled",
+          "off",
+          "settings",
+          "radiotext",
+          "ps",
+          "language",
+          "frequency_mhz",
+          "slots",
+          "override",
+          "sources",
+          "interrupts",
+          "text_case",
+          "replace",
+          "delay_s"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "False: nothing is sent to the node."
+          },
+          "off": {
+            "type": "array",
+            "maxItems": 8,
+            "items": {
+              "type": "string",
+              "enum": [
+                "ps",
+                "radiotext",
+                "sources",
+                "interrupts",
+                "slots",
+                "replace",
+                "clock",
+                "frequency"
+              ]
+            },
+            "description": "Parts switched off as a whole; what they hold is kept."
+          },
+          "settings": {
+            "type": "string",
+            "maxLength": 8192,
+            "description": "The settings in the text form of the RDS editor. Only the name, the RadioText and its tags are ever replaced."
+          },
+          "radiotext": {
+            "type": "array",
+            "maxItems": 16,
+            "items": {
+              "$ref": "#/components/schemas/RdsRotation"
+            },
+            "description": "RadioTexts in turn. With none, the sources give the RadioText."
+          },
+          "ps": {
+            "type": "array",
+            "maxItems": 16,
+            "items": {
+              "$ref": "#/components/schemas/RdsNameFrame"
+            },
+            "description": "Names (PS) in turn. With none, those of the settings or of the sources."
+          },
+          "frequency_mhz": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 87.5,
+            "maximum": 108,
+            "description": "The frequency on air for `{freq}`, `{freq_fm}`, `{fm_freq}`, `{freqfm}` and `{freq_mhz}`. Typed by a person: no node reports it."
+          },
+          "slots": {
+            "type": "array",
+            "maxItems": 32,
+            "items": {
+              "$ref": "#/components/schemas/RdsSlot"
+            },
+            "description": "Time slots, by the clock and time zone of the server. A slot replaces names, RadioTexts and sources; one with a date goes before the weekly ones."
+          },
+          "override": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "required": [
+              "slot",
+              "until_ms"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "slot": {
+                "type": "string",
+                "maxLength": 32,
+                "description": "Empty: the default content."
+              },
+              "until_ms": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "description": "A slot chosen by hand until a moment."
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "en",
+              "es",
+              "de",
+              "fr",
+              "it",
+              "ja",
+              "zh",
+              "pt-PT"
+            ],
+            "description": "Language of the names of days and months (`ja` and `zh` are written in English)."
+          },
+          "sources": {
+            "type": "array",
+            "maxItems": 8,
+            "items": {
+              "$ref": "#/components/schemas/RdsSource"
+            }
+          },
+          "interrupts": {
+            "type": "array",
+            "maxItems": 16,
+            "items": {
+              "$ref": "#/components/schemas/RdsInterrupt"
+            },
+            "description": "Messages by the clock of the server; they go before the sources."
+          },
+          "text_case": {
+            "type": "string",
+            "enum": [
+              "keep",
+              "title",
+              "upper"
+            ]
+          },
+          "replace": {
+            "type": "array",
+            "maxItems": 32,
+            "items": {
+              "type": "object",
+              "required": [
+                "find",
+                "with"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "find": {
+                  "type": "string",
+                  "maxLength": 64
+                },
+                "with": {
+                  "type": "string",
+                  "maxLength": 64
+                }
+              }
+            }
+          },
+          "delay_s": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 60,
+            "description": "Seconds a new value of a source waits, to go with the audio."
+          }
+        }
+      },
+      "RdsSourceStatus": {
+        "type": "object",
+        "required": [
+          "id",
+          "age_s",
+          "error",
+          "blocked"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "age_s": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "blocked": {
+            "type": "boolean"
+          }
+        }
+      },
+      "RdsLive": {
+        "type": "object",
+        "required": [
+          "programme",
+          "sent_ms",
+          "ps",
+          "radiotext",
+          "sources",
+          "turn",
+          "clock_ok",
+          "slot",
+          "next",
+          "conflicts"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "slot": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "next": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "required": [
+              "at_ms",
+              "slot"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "at_ms": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "slot": {
+                "type": "string"
+              }
+            }
+          },
+          "conflicts": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "description": "Slots that meet with the same priority."
+          },
+          "turn": {
+            "$ref": "#/components/schemas/RdsTurn"
+          },
+          "clock_ok": {
+            "type": "boolean",
+            "description": "False while the clock of the server is not set."
+          },
+          "programme": {
+            "$ref": "#/components/schemas/RdsProgramme"
+          },
+          "sent_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "ps": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "radiotext": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RdsSourceStatus"
+            }
+          }
+        }
+      },
+      "RdsSourceValue": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "artist": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 128
+          }
+        },
+        "description": "At least one of them not empty."
+      },
+      "RdsSourceAccepted": {
+        "type": "object",
+        "required": [
+          "accepted"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "accepted": {
+            "type": "boolean"
+          }
+        }
+      },
+      "RdsSourceTest": {
+        "type": "object",
+        "required": [
+          "source"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/RdsSource"
+          },
+          "settings": {
+            "type": "string",
+            "maxLength": 8192
+          }
+        }
+      },
+      "RdsSourceTestResult": {
+        "type": "object",
+        "required": [
+          "ok",
+          "ps",
+          "radiotext"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "error": {
+            "type": "string"
+          },
+          "value": {
+            "type": "object",
+            "required": [
+              "artist",
+              "title",
+              "text"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "artist": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
+              }
+            }
+          },
+          "ps": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "radiotext": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       }
