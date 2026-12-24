@@ -87,7 +87,7 @@ NEXUSWAVE_MQTT_PASSWORD_FILE=/opt/nexuswave/etc/mqtt.password
 NEXUSWAVE_MQTT_CA_FILE=/opt/nexuswave/etc/mqtt-ca.crt
 ```
 
-On the broker, turn anonymous access off and give each account only its topics. An example access list of Mosquitto, **not tried against a broker**, where each node signs in with its node id:
+On the broker, turn anonymous access off and give each account only its topics. An example access list of Mosquitto, where each node signs in with its node id (on NEXUSWAVE-NODE-RDS, `mqtt user <node_id>`). NEXUSWAVE-TEST runs it with a real broker: the server links with its account and a node cannot publish in the name of another; orders have not been tried through it.
 
 ```
 user nexuswave-server
