@@ -242,6 +242,21 @@ test("the RDS settings of a station are sent to its node and followed like any o
   }
 });
 
+test("the keys of the live inputs, free groups and timetable reach the node as written", async () => {
+  const sent: string[] = [];
+  const { call, close } = await serve((_topic, payload) => (sent.push(payload), true));
+  const settings = [
+    "nexuswave-rds=1", "pi=C201", "sequence=0A,8A,0A", "schedule=1", "uecp=1", "uecp_allow=192.168.1.20", "now_playing=1", "now_playing_format={artist} - {title}",
+    "free_group=8A:1F:1234:ABCD", "oda=12A:CD46:0000", "slot.days=12345", "slot.from=07:00", "slot.to=10:00", "slot.radiotext=Morning",
+  ].join("\n") + "\n";
+  try {
+    assert.equal((await call("POST", "/api/v1/nodes/rds-1/rds", { settings })).status, 202);
+    assert.deepEqual(JSON.parse(sent[0]).payload.arguments, { settings });
+  } finally {
+    close();
+  }
+});
+
 test("without a broker the RDS settings are not taken", async () => {
   const { call, close } = await serve(() => false);
   try {
