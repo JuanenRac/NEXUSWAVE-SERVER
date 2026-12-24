@@ -24,6 +24,7 @@
 
 ### Changed
 
+- Project manifest: `evidence` is now `simulator`, from `tests/automation.test.ts` (the simulated automation). The maturity does not change; nothing has run on hardware.
 - The project manifest and the texts of the README files (eight languages) describe what the repository does today in place of calling it a skeleton.
 - README screenshot of the server answers taken again from the running server.
 
