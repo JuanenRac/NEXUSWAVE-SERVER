@@ -11,7 +11,10 @@ import type { Accounts } from "./accounts/guard";
 import { registerAccountRoutes } from "./accounts/routes";
 import { Sessions } from "./accounts/sessions";
 import { MESSAGE_MAX_BYTES, parseEnvelope } from "./contracts";
+import { registerEmissionRoutes } from "./emission/routes";
+import { EmissionLog } from "./emission/log";
 import { registerHistoryRoutes } from "./history/routes";
+import { HistoryControl } from "./history/settings";
 import { History } from "./history/store";
 import { noChain, withoutMeters, type ChainSource } from "./chain";
 import { FailureLimiter, RequestLimiter } from "./limiter";
@@ -62,6 +65,8 @@ export function createApp(
   automation: { engine: Automation | null; save: () => void; backup?: AutomationBackup } = { engine: null, save: () => {} },
   // In memory when the entry point gives none.
   history: History = new History(),
+  historyControl: HistoryControl = new HistoryControl(history),
+  emission: EmissionLog = new EmissionLog(),
 ): Express {
   const app = express();
   app.disable("x-powered-by");
@@ -157,7 +162,8 @@ export function createApp(
   });
   registerSystemRoutes(app, system, accounts, adminToken, registry, admins);
   registerMonitoringRoutes(app, { ...monitoring, accounts, adminToken, readable, limiter: admins });
-  registerHistoryRoutes(app, history, readable);
+  registerHistoryRoutes(app, { history, control: historyControl, accounts, adminToken, readable, limiter: admins });
+  registerEmissionRoutes(app, emission, automation.engine, readable);
   registerRedundancyRoutes(app, { redundancy, accounts, adminToken, readable, limiter: admins });
   registerAutomationRoutes(app, { automation: automation.engine, save: automation.save, accounts, adminToken, readable, limiter: admins });
   // The errors of the body parser, with the typed codes of the contract; no error answers with a stack trace.

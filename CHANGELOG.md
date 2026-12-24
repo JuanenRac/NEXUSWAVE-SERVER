@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Added
+
+- The hours the history of readings is kept can be changed while the server runs (`GET` and `PUT /api/v1/history-settings`, administrator or technician), up to what the disk and the memory allow and never over 720. It starts at 24 hours, the choice survives a restart, and a shorter time deletes the older readings.
+- Emission log (`GET /api/v1/emission`): each period with the same source, profile and reason, with its start, end, who chose it and the simulated mark, kept in the data folder. It records the selection of the audio automation, so today it only fills with the simulation. The silence switch to the reserve source stays off until it is switched on, and nothing here switches RF on.
+
 ## [0.0.5] - Reading history of the nodes and the chain
 
 ### Added

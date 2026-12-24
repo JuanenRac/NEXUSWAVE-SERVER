@@ -1,7 +1,10 @@
-// NEXUSWAVE-SERVER - routes of the history of readings. They only read.
+// NEXUSWAVE-SERVER - routes of the history of readings: reading it, and how long it is kept.
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 
-import type { Express, RequestHandler } from "express";
+import express, { type Express, type RequestHandler } from "express";
+import { address, allow, type Accounts } from "../accounts/guard";
+import { FailureLimiter } from "../limiter";
+import { MAX_RETENTION_HOURS, type HistoryControl } from "./settings";
 import { DEFAULT_MAX_POINTS, DEFAULT_SPAN_MS, type History } from "./store";
 
 /** A whole number of the query in decimal digits, the fallback when absent, or null when it is not accepted. */
@@ -12,7 +15,36 @@ function whole(value: unknown, fallback: number, min: number, max: number): numb
   return found >= min && found <= max ? found : null;
 }
 
-export function registerHistoryRoutes(app: Express, history: History, readable: RequestHandler, now: () => number = Date.now): void {
+export interface HistoryRouteOptions {
+  history: History;
+  control: HistoryControl;
+  accounts: Accounts;
+  adminToken: string | null;
+  readable: RequestHandler;
+  limiter?: FailureLimiter;
+  now?: () => number;
+}
+
+export function registerHistoryRoutes(app: Express, options: HistoryRouteOptions): void {
+  const { history, control, accounts, adminToken, readable, now = Date.now } = options;
+  const editors = allow(accounts, adminToken, options.limiter ?? new FailureLimiter(), "admin", "technician");
+
+  app.get("/api/v1/history-settings", readable, async (_request, response) => {
+    response.json(await control.read());
+  });
+  app.put("/api/v1/history-settings", editors, express.json({ limit: 4096 }), async (request, response) => {
+    const body = (request.body ?? {}) as Record<string, unknown>;
+    const hours = body.retention_hours;
+    if (
+      Array.isArray(body) || Object.keys(body).length !== 1 || !Number.isInteger(hours) || (hours as number) < 0 ||
+      (hours as number) > MAX_RETENTION_HOURS || !(await control.change(hours as number, now()))
+    ) {
+      response.status(400).json({ error: "rejected" });
+      return;
+    }
+    accounts.audit.write({ actor: response.locals.actor as string, address: address(request), action: `history retention ${hours}`, status: 200 });
+    response.json(await control.read());
+  });
   app.get("/api/v1/history", readable, (_request, response) => {
     response.json(history.index(now()));
   });

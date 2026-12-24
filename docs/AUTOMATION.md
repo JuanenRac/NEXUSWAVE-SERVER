@@ -32,6 +32,14 @@ One JSON document, read with `GET /api/v1/automation/schedule` and replaced whol
 
 `GET /api/v1/automation/history?after=N` gives the last 500 events: changes of the selection, overrides set, released and expired, silence fallback and recovery, and saved schedules, with who did it when a person did.
 
+## Silence switch
+
+`silence.enabled` is off as it comes. Switched on, it moves to `fallback_source` as described above. It selects and does nothing else.
+
+## Emission log
+
+`GET /api/v1/emission` gives one entry for each period with the same source, profile and reason: when it began and ended, the names, why (`default`, `schedule`, `silence`, `manual`), who chose it by hand, and whether it is simulated. The last 5000 periods are kept in `emission.json` of the data folder, apart from the hours of the history. A period that was going on when the server stopped is marked `interrupted`; its end is the last time it was written, at most five minutes before after a power cut. Without the automation nothing new is recorded and `available` is false. The encrypted backup of the API does not carry this file.
+
 ## Keeping it
 
 With a data folder the schedule, the override and the history are kept in `automation.json` and come back after a restart. The encrypted backup of the server carries what is in this file, also while automation is off, and a restore puts it back (`docs/ACCOUNTS.md`).

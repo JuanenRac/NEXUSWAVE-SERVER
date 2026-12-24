@@ -406,6 +406,173 @@
         ]
       }
     },
+    "/api/v1/history-settings": {
+      "get": {
+        "summary": "How long the readings are kept and how long they can be kept",
+        "description": "`max_hours` follows the free space of the data folder, the memory limit of the server and a ceiling of 720 hours.",
+        "security": [
+          {},
+          {
+            "readToken": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "x-nexuswave-roles": [
+          "admin",
+          "technician",
+          "operator",
+          "observer"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HistorySettings"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "A read token is configured and it is missing or wrong (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many wrong read tokens from this address (`too_many_attempts`); `Retry-After` gives the seconds to wait; or over the request limit of the server (`rate_limited`)",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Choose how long the readings are kept",
+        "description": "0 switches the history off. A shorter time deletes the older readings. More than `max_hours` is refused.",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "adminToken": []
+          }
+        ],
+        "x-nexuswave-roles": [
+          "admin",
+          "technician"
+        ],
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HistorySettings"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not what is asked (`rejected`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The account has not the role (`forbidden`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body is too large (`payload_too_large`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many wrong attempts from this address (`too_many_attempts`); or over the request limit of the server (`rate_limited`); `Retry-After` gives the seconds to wait",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Neither an administrator token nor account exists (`admin_disabled`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HistoryRetention"
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/messages": {
       "post": {
         "summary": "Ingest one message of the contract",
@@ -4734,6 +4901,107 @@
           }
         }
       }
+    },
+    "/api/v1/emission": {
+      "get": {
+        "summary": "What was on air, period by period",
+        "description": "The source and profile that were selected, since when, until when and why. It records the selection of the audio automation and nothing else: no order goes to a node and RF is never switched on.",
+        "security": [
+          {},
+          {
+            "readToken": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "x-nexuswave-roles": [
+          "admin",
+          "technician",
+          "operator",
+          "observer"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmissionLog"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A query value that is not accepted (`rejected`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "A read token is configured and it is missing or wrong (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many wrong read tokens from this address (`too_many_attempts`); `Retry-After` gives the seconds to wait; or over the request limit of the server (`rate_limited`)",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "from_ms",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "to_ms",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 5000
+            }
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -6736,6 +7004,178 @@
           }
         },
         "description": "Readings for level meters. A part the node does not have is left out."
+      },
+      "HistorySettings": {
+        "type": "object",
+        "required": [
+          "retention_hours",
+          "default_hours",
+          "max_hours",
+          "limited_by",
+          "step_s",
+          "used_bytes",
+          "bytes_per_hour",
+          "disk_free_bytes",
+          "kept"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "retention_hours": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 720,
+            "description": "Hours a reading is kept; 0: the server keeps none."
+          },
+          "default_hours": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 720,
+            "description": "The hours of the installation, used until a person chooses another."
+          },
+          "max_hours": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 720,
+            "description": "The most that can be chosen now."
+          },
+          "limited_by": {
+            "type": "string",
+            "enum": [
+              "ceiling",
+              "disk",
+              "memory"
+            ],
+            "description": "What sets `max_hours`."
+          },
+          "step_s": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Seconds one stored point covers."
+          },
+          "used_bytes": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Size of the history on disk."
+          },
+          "bytes_per_hour": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Estimated growth of the history with the series it has now."
+          },
+          "disk_free_bytes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "Free space of the data folder; null when it is not known."
+          },
+          "kept": {
+            "type": "boolean",
+            "description": "True: the choice and the readings survive a restart."
+          }
+        }
+      },
+      "HistoryRetention": {
+        "type": "object",
+        "required": [
+          "retention_hours"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "retention_hours": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 720
+          }
+        }
+      },
+      "EmissionEntry": {
+        "type": "object",
+        "required": [
+          "sequence",
+          "start_ms",
+          "source",
+          "source_name",
+          "profile",
+          "profile_name",
+          "reason",
+          "interrupted",
+          "simulated"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "sequence": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "start_ms": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "end_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Absent while the period goes on."
+          },
+          "source": {
+            "type": "string"
+          },
+          "source_name": {
+            "type": "string"
+          },
+          "profile": {
+            "type": "string"
+          },
+          "profile_name": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "default",
+              "schedule",
+              "silence",
+              "manual"
+            ]
+          },
+          "by": {
+            "type": "string",
+            "description": "Who chose it by hand."
+          },
+          "interrupted": {
+            "type": "boolean",
+            "description": "The server stopped during the period: `end_ms` is the last time it was written."
+          },
+          "simulated": {
+            "type": "boolean"
+          }
+        }
+      },
+      "EmissionLog": {
+        "type": "object",
+        "required": [
+          "available",
+          "simulated",
+          "entries"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "description": "False: nothing records new periods (automation is off)."
+          },
+          "simulated": {
+            "type": "boolean"
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EmissionEntry"
+            },
+            "description": "Newest first."
+          }
+        }
       }
     },
     "securitySchemes": {
