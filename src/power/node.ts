@@ -4,7 +4,7 @@
 import type { Envelope } from "../contracts";
 
 export const MAX_REPORTS = 32;
-/** A report older than this is shown as old; its fault, interlock and mute stay until the node says otherwise. */
+/** A report older than this is shown as old and holds nothing any more: the node is silent about its transmitter. */
 export const FRESH_MS = 180_000;
 
 export interface NodeReport {
@@ -51,9 +51,15 @@ export function parsePowerControl(message: Envelope): boolean | null {
   return capabilities.includes("transmitter.power.set");
 }
 
-/** What comes before the timetable: a fault, then the interlock, then mute (of the node or chosen by the operator). */
-export function holdOf(report: NodeReport | undefined, criticalAlarm: boolean, mute: boolean): Hold | null {
-  if (criticalAlarm || report?.fault) return "fault";
-  if (report?.interlock_open) return "interlock";
-  return mute || report?.muted ? "mute" : null;
+/**
+ * What comes before the timetable: a fault, then the interlock, then mute (of the node or chosen by the operator). What a
+ * node reported, and its critical alarms, hold only while its report is fresh: once it goes silent the timetable resumes by
+ * itself, without waiting for a good report. The interlock protects at the node, which refuses power while it is open.
+ */
+export function holdOf(report: NodeReport | undefined, criticalAlarm: boolean, mute: boolean, nowMs: number): Hold | null {
+  const silent = report !== undefined && nowMs - report.reported_ms > FRESH_MS;
+  const heard = silent ? undefined : report;
+  if ((criticalAlarm && !silent) || heard?.fault) return "fault";
+  if (heard?.interlock_open) return "interlock";
+  return mute || heard?.muted ? "mute" : null;
 }

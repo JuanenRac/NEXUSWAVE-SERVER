@@ -19,11 +19,17 @@ The clock and time zone are those of the server. While the clock is not set (`cl
 
 ## What comes before the timetable
 
-A fault (a critical alarm of the node, or a latched fault it reports), an open interlock and mute (of the node or of the programme) hold the level at 0 W at once, with that `reason`; when they end the level comes back with the ramp. What the node last reported is kept until it says otherwise or the timetable is saved again.
+A fault (a critical alarm of the node, or a latched fault it reports), an open interlock and mute (of the node or of the programme) hold the level at 0 W at once, with that `reason`; when they end the level comes back with the ramp.
+
+A node holds the timetable only while its last `transmitter.status` is fresh (3 minutes). When it goes silent, what it reported, the interlock included, and its critical alarms stop holding, and the timetable resumes by itself without waiting for a good report. The interlock protection is at the node, which refuses power while its interlock is open whatever the server asks. A node that reports less often than every 3 minutes holds the timetable only for part of the time. The mute of the programme stays until it is switched off.
+
+## Maximum of the node
+
+A power above the maximum the node reports (`power_max_w`) is limited to it: the timetable runs under that maximum, and a setpoint by hand is sent with it. The status and the answer of the order then carry `limited` with `requested_w` and `max_w`, and the console shows it. Until the node has reported a maximum, the node limits the order itself.
 
 ## Orders to the node
 
-With `send` on and the node online, an order goes out when the level changes (during a ramp up, at most every 5 s), after 30 s without an answer or when the node reports another setpoint (it restarted), and after 60 s when it was refused. The node applies its own maximum (`set max_power_w` on the node), which wins over anything asked here. `order` in the answer carries the last one and its result.
+With `send` on and the node online, an order goes out when the level changes (during a ramp up, at most every 5 s), after 30 s without an answer or when the node reports another setpoint (it restarted), and after 60 s when it was refused. The node applies its own maximum too (`set max_power_w` on the node), which wins over anything asked here. `order` in the answer carries the last one and its result.
 
 One setpoint by hand, without a timetable: `POST /api/v1/nodes/{node_id}/power` with `power_w` (administrator or technician). It answers `409` while the timetable sends (use its `override`) and while the node is held, except for 0 W.
 

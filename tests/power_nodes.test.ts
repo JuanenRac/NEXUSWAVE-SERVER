@@ -94,7 +94,7 @@ test("a fault, the interlock and mute come before the timetable, and the level r
   state.critical = false;
   await power.set("tx-1", programme({ mute: true }), now + 2000);
   assert.deepEqual([power.status("tx-1", now + 2000).level_w, power.status("tx-1", now + 2000).reason], [0, "mute"]);
-  assert.deepEqual(power.control("tx-1"), { timetable: true, hold: "mute" });
+  assert.deepEqual(power.control("tx-1", now + 2000), { timetable: true, hold: "mute" });
 });
 
 test("an order without answer or refused is sent again after a while, and a restarted node gets its setpoint", async () => {
@@ -117,11 +117,46 @@ test("an order without answer or refused is sent again after a while, and a rest
   power.addMessage(report({ power_setpoint_w: 300, power_max_w: 500 }), AT + 140_000);
   power.tick(AT + 140_000);
   assert.equal(published.length, 4);
-  // The node's own maximum below the timetable is not a lost setpoint.
+  // The node's own maximum below the timetable lowers the order to it, and is not a lost setpoint afterwards.
   answer("done", AT + 140_100);
   power.addMessage(report({ power_setpoint_w: 25, power_max_w: 25 }), AT + 150_000);
+  power.tick(AT + 150_000);
+  assert.deepEqual(published.at(-1), { power_w: 25 });
+  answer("done", AT + 150_100);
   power.tick(AT + 200_000);
-  assert.equal(published.length, 4);
+  assert.equal(published.length, 5);
+  assert.deepEqual(power.status("tx-1", AT + 200_000).limited, { requested_w: 40, max_w: 25 });
+  assert.equal(power.status("tx-1", AT + 200_000).level_w, 25);
+});
+
+test("a power above the maximum of the node is limited to it", () => {
+  const power = new PowerSchedules(null);
+  assert.equal(power.limit("tx-1", 500), null);
+  power.addMessage(report({ power_max_w: 300 }), AT);
+  assert.deepEqual(power.limit("tx-1", 500), { requested_w: 500, max_w: 300 });
+  assert.equal(power.limit("tx-1", 300), null);
+  power.addMessage(report({ power_max_w: 0 }), AT);
+  assert.equal(power.limit("tx-1", 500), null);
+});
+
+test("the timetable resumes by itself when the node goes silent after a fault, the interlock or mute", async () => {
+  const cases: Record<string, number>[] = [{ fault_active: 1 }, { interlock_open: 1 }, { muted: 1 }];
+  for (const metrics of cases) {
+    const { published, state, link, answer } = bench();
+    const power = new PowerSchedules(null, link);
+    await power.set("tx-1", programme(), AT);
+    answer("done", AT + 100);
+    state.critical = "fault_active" in metrics;
+    power.addMessage(report(metrics), AT + 1000);
+    power.tick(AT + 1000);
+    assert.equal(power.status("tx-1", AT + 1000).level_w, 0);
+    answer("done", AT + 1100);
+    power.tick(AT + 181_000);
+    assert.equal(power.status("tx-1", AT + 181_000).level_w, 0);
+    power.tick(AT + 182_000);
+    assert.deepEqual([power.status("tx-1", AT + 182_000).level_w, power.status("tx-1", AT + 182_000).reason], [40, "default"]);
+    assert.deepEqual(published.at(-1), { power_w: 40 });
+  }
 });
 
 test("the report of a node gives its frequency and whether it takes power orders", async () => {
