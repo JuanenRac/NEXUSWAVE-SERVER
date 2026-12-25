@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Traffic messages (TMC) and emergency warnings (EWS) of RDS, both off from the factory, each with its switch. The keys are checked before they are sent; an alarm or a test needs an administrator or a technician and a confirmation, is written to the emission log, holds the live texts and ends after 30 minutes unless `ews_max_min` says otherwise ([RDS_ALERTS.md](docs/RDS_ALERTS.md)). Tried with a simulated node only; not checked against any receiver.
 - Emission log: the silence a real node reports with the alarm of the catalogue, `level_silence`, is now recorded too; before only `silence`, `both_silent` and the chain meters were. Recording is on from the factory, with its switch. Not tried with a real node.
 - Pairing a phone by QR: an administrator makes a code of one use and five minutes; the app reads from it the address and the fingerprint of the certificate, and the person still signs in. Off from the factory.
 - Discovery on the local network: while its switch is on, the server answers the apps that look for it (UDP 18545, local addresses only). Off from the factory.

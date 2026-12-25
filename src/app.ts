@@ -16,6 +16,8 @@ import { PairingControl } from "./pairing/control";
 import { registerPairingRoutes } from "./pairing/routes";
 import { PowerSchedules, registerPowerRoutes } from "./power/routes";
 import { SilenceLog } from "./emission/silence";
+import { RdsAlerts } from "./rds/alerts";
+import { registerAlertRoutes } from "./rds/alertRoutes";
 import { RdsLive } from "./rds/live";
 import { registerRdsRoutes } from "./rds/routes";
 import { EmissionLog } from "./emission/log";
@@ -80,6 +82,8 @@ export function createApp(
   silence: SilenceLog = new SilenceLog(),
   // Both switches off when the entry point gives none.
   pairing: PairingControl = new PairingControl(),
+  // Traffic messages and emergency warnings: both switched off when the entry point gives none.
+  rdsAlerts: RdsAlerts = new RdsAlerts(monitoring.commands),
 ): Express {
   const app = express();
   app.disable("x-powered-by");
@@ -165,13 +169,17 @@ export function createApp(
   const adminToken = updates?.adminToken ?? null;
   // One count of wrong administration credentials for all these routes, with the settings of the server.
   const admins = updates?.limiter ?? new FailureLimiter();
+  rdsAlerts.simulated = (nodeId) => chain(Date.now()).nodes.some((node) => node.node_id === nodeId && node.simulated === true);
+  // The live texts waited while the warning was on: they are composed and sent again.
+  rdsAlerts.onEnd = (nodeId) => rdsLive.resend(nodeId);
+  rdsAlerts.onSwitch = () => rdsLive.resend();
   registerUpdateRoutes(app, { adminToken: null, backend: null, ...updates, accounts, limiter: admins });
   registerAccountRoutes(app, {
     accounts,
     adminToken,
     registry,
     automation: automation.backup,
-    parts: [power.backup(), rdsLive.backup(), pairing.backup()],
+    parts: [power.backup(), rdsLive.backup(), pairing.backup(), rdsAlerts.backup()],
     onRestore: () => {
       onRestore();
       onChange();
@@ -180,10 +188,11 @@ export function createApp(
   });
   registerPairingRoutes(app, { pairing, accounts, adminToken, limiter: admins });
   registerSystemRoutes(app, system, accounts, adminToken, registry, admins);
-  registerMonitoringRoutes(app, { ...monitoring, accounts, adminToken, readable, limiter: admins });
+  registerMonitoringRoutes(app, { ...monitoring, alerts: rdsAlerts, accounts, adminToken, readable, limiter: admins });
   registerHistoryRoutes(app, { history, control: historyControl, accounts, adminToken, readable, limiter: admins });
-  registerEmissionRoutes(app, { log: emission, silence, automation: automation.engine, readable, accounts, adminToken, limiter: admins });
+  registerEmissionRoutes(app, { log: emission, silence, alerts: rdsAlerts, automation: automation.engine, readable, accounts, adminToken, limiter: admins });
   registerRdsRoutes(app, { live: rdsLive, accounts, adminToken, limiter: admins });
+  registerAlertRoutes(app, { alerts: rdsAlerts, accounts, adminToken, readable, limiter: admins });
   registerPowerRoutes(app, { power, commands: monitoring.commands, accounts, adminToken, readable, limiter: admins });
   registerRedundancyRoutes(app, { redundancy, accounts, adminToken, readable, limiter: admins });
   registerAutomationRoutes(app, { automation: automation.engine, save: automation.save, accounts, adminToken, readable, limiter: admins });

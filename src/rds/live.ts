@@ -195,6 +195,11 @@ export class RdsLive {
     return { key: "rds_live", read, parse, write };
   }
 
+  /** Forgets what was sent to a node, or to all of them, so that the next turn sends it again. */
+  resend(nodeId?: string): void {
+    for (const [id, node] of this.nodes) if (nodeId === undefined || id === nodeId) node.sent = null;
+  }
+
   /** One turn of the clock: asks what is due and sends to each node whose settings changed. */
   tick(nowMs: number): Promise<unknown> {
     const asked: Promise<void>[] = [];

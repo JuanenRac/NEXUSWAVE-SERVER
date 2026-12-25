@@ -217,7 +217,7 @@ test("the RDS settings of a station are sent to its node and followed like any o
     assert.equal((await call("POST", path, { settings }, null)).status, 401);
     const wrong = [
       {}, { settings: 1 }, { settings: "" }, { settings: "pi=C201\n" }, { settings: `${settings}ps=\u0000` },
-      { settings: `${settings}${"x".repeat(8192)}` }, { settings, confirm: true }, { settings, timeout_ms: 1 },
+      { settings: `${settings}${"x".repeat(8192)}` }, { settings, confirm: "yes" }, { settings, timeout_ms: 1 },
     ];
     for (const body of wrong) assert.equal((await call("POST", path, body)).status, 400, JSON.stringify(body).slice(0, 60));
     assert.equal((await call("POST", "/api/v1/nodes/Bad/rds", { settings })).status, 400);

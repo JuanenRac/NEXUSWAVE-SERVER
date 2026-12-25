@@ -24,6 +24,7 @@ import { DiscoveryResponder } from "./pairing/discovery";
 import { PowerSchedules } from "./power/routes";
 import packageInfo from "../package.json" with { type: "json" };
 import { SilenceLog } from "./emission/silence";
+import { RdsAlerts } from "./rds/alerts";
 import { RdsLive } from "./rds/live";
 import { HistoryControl } from "./history/settings";
 import { History } from "./history/store";
@@ -200,9 +201,16 @@ const rdsLive = new RdsLive({
   limits: { allowedHosts: config.rdsAllowedHosts, folder: config.rdsSourceDir },
   folder,
   topics: listen,
-  send: (nodeId, settings, nowMs) => typeof commands.send(nodeId, RDS_APPLY, { settings }, DEFAULT_TIMEOUT_MS, "rds-live", nowMs) !== "string",
+  // While a warning is on at a node its live texts wait: settings composed here would end it.
+  send: (nodeId, settings, nowMs) =>
+    !rdsAlerts.isOn(nodeId) &&
+    typeof commands.send(nodeId, RDS_APPLY, { settings: rdsAlerts.forLive(settings) }, DEFAULT_TIMEOUT_MS, "rds-live", nowMs) !== "string",
 });
 await rdsLive.load();
+// Traffic messages and emergency warnings: off until an administrator switches them on; a warning ends at its limit.
+const rdsAlerts = new RdsAlerts(commands, folder);
+await rdsAlerts.load();
+setInterval(() => void rdsAlerts.tick(Date.now()).catch((error: unknown) => console.error(error)), 1000).unref();
 setInterval(() => void rdsLive.tick(Date.now()).catch((error: unknown) => console.error(error)), 1000).unref();
 // The power timetables: off until somebody turns one on, and an order goes to a node only with `send` on.
 const power = new PowerSchedules(folder, {
@@ -248,6 +256,7 @@ const server = createServer(createApp(registry, config.ingestToken, () => broadc
   power,
   silence,
   pairing,
+  rdsAlerts,
 ));
 broadcast = attachEvents(server, state, config.eventsMaxClients, reads, { recheck: config.eventsRecheck, ownHost: checkedHost(config) });
 trustProxy(server, config.trustedProxy);

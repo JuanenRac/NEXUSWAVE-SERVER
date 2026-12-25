@@ -5,6 +5,7 @@ import express, { type Express, type RequestHandler } from "express";
 import { address, allow, type Accounts } from "../accounts/guard";
 import type { Automation } from "../automation/engine";
 import { FailureLimiter } from "../limiter";
+import type { RdsAlerts } from "../rds/alerts";
 import type { EmissionLog } from "./log";
 import type { SilenceLog } from "./silence";
 
@@ -21,13 +22,14 @@ function whole(value: unknown, fallback: number, min: number, max: number): numb
 export function registerEmissionRoutes(app: Express, options: {
   log: EmissionLog;
   silence: SilenceLog;
+  alerts: RdsAlerts;
   automation: Automation | null;
   readable: RequestHandler;
   accounts: Accounts;
   adminToken: string | null;
   limiter?: FailureLimiter;
 }): void {
-  const { log, silence, automation, readable, accounts, adminToken } = options;
+  const { log, silence, alerts, automation, readable, accounts, adminToken } = options;
   const editors = allow(accounts, adminToken, options.limiter ?? new FailureLimiter(), "admin", "technician");
 
   app.get("/api/v1/emission/settings", readable, (_request, response) => {
@@ -58,6 +60,6 @@ export function registerEmissionRoutes(app: Express, options: {
     }
     // The rules are applied first, so that the period going on is the one of now.
     automation?.state();
-    response.json({ available: automation !== null, simulated: automation?.simulated === true, entries: log.query(from, to, limit), silences: silence.query(from, to, limit) });
+    response.json({ available: automation !== null, simulated: automation?.simulated === true, entries: log.query(from, to, limit), silences: silence.query(from, to, limit), warnings: alerts.query(from, to, limit) });
   });
 }
