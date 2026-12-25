@@ -12,6 +12,8 @@ import { registerAccountRoutes } from "./accounts/routes";
 import { Sessions } from "./accounts/sessions";
 import { MESSAGE_MAX_BYTES, parseEnvelope } from "./contracts";
 import { registerEmissionRoutes } from "./emission/routes";
+import { PairingControl } from "./pairing/control";
+import { registerPairingRoutes } from "./pairing/routes";
 import { PowerSchedules, registerPowerRoutes } from "./power/routes";
 import { SilenceLog } from "./emission/silence";
 import { RdsLive } from "./rds/live";
@@ -76,6 +78,8 @@ export function createApp(
   power: PowerSchedules = new PowerSchedules(),
   // What the nodes report as silence; in memory when the entry point gives none.
   silence: SilenceLog = new SilenceLog(),
+  // Both switches off when the entry point gives none.
+  pairing: PairingControl = new PairingControl(),
 ): Express {
   const app = express();
   app.disable("x-powered-by");
@@ -167,13 +171,14 @@ export function createApp(
     adminToken,
     registry,
     automation: automation.backup,
-    parts: [power.backup(), rdsLive.backup()],
+    parts: [power.backup(), rdsLive.backup(), pairing.backup()],
     onRestore: () => {
       onRestore();
       onChange();
     },
     limiter: admins,
   });
+  registerPairingRoutes(app, { pairing, accounts, adminToken, limiter: admins });
   registerSystemRoutes(app, system, accounts, adminToken, registry, admins);
   registerMonitoringRoutes(app, { ...monitoring, accounts, adminToken, readable, limiter: admins });
   registerHistoryRoutes(app, { history, control: historyControl, accounts, adminToken, readable, limiter: admins });

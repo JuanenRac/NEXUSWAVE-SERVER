@@ -34,6 +34,8 @@ See `.env.example`. A wrong value stops the server at start.
 | `NEXUSWAVE_RESTART` | off | below |
 | `NEXUSWAVE_SESSIONS_PER_ACCOUNT` | 16 | below |
 | `NEXUSWAVE_HISTORY_HOURS`, `NEXUSWAVE_HISTORY_STEP_S`, `NEXUSWAVE_HISTORY_MAX_POINTS` | 24, 10, 1000000 | below |
+| `NEXUSWAVE_PAIRING`, `NEXUSWAVE_DISCOVERY` | off, off | [PAIRING.md](PAIRING.md) |
+| `NEXUSWAVE_DISCOVERY_PORT`, `NEXUSWAVE_PUBLIC_PORT`, `NEXUSWAVE_CERT_FILE` | 18545, 18543, from the service manager | [PAIRING.md](PAIRING.md) |
 | `NEXUSWAVE_SECURITY_HEADERS`, `NEXUSWAVE_HOST_CHECK`, `NEXUSWAVE_EVENTS_RECHECK` | on | below |
 
 The settings of the update helper are in [UPDATES.md](UPDATES.md) and those of the HTTPS front below.

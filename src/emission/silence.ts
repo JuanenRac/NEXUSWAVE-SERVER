@@ -10,7 +10,7 @@ export const SILENCE_FILE = "silence.json";
 export const MAX_SILENCES = 2000;
 const HEARTBEAT_MS = 300_000;
 /** The alarm codes of a silence on air. A silent primary source with its backup playing is not one. */
-const SILENCE_CODE = /^(sim_)?(silence|both_silent)$/;
+const SILENCE_CODE = /^(sim_)?(level_silence|silence|both_silent)$/;
 
 export interface Silence {
   sequence: number;

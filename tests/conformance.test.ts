@@ -27,6 +27,7 @@ import { SIGNATURE_HEADER } from "../src/maintenance/service";
 import { AlarmStore } from "../src/monitoring/alarms";
 import { CommandCenter } from "../src/monitoring/commands";
 import { NodeRegistry } from "../src/registry";
+import { PairingControl } from "../src/pairing/control";
 import { DataDir } from "../src/storage";
 import { Logbook } from "../src/system/logbook";
 import { simulatedEngine } from "../src/update/simulator";
@@ -88,7 +89,8 @@ async function world(t: { after: (work: () => Promise<void>) => void }) {
     settings: publicSettings(loadConfig({})),
     restart: () => {},
   };
-  return { accounts, engine, release, registry, alarms, commands, system, redundancy: simulatedRedundancy(), automation: simulatedAutomation() };
+  return { accounts, engine, release, registry, alarms, commands, system, redundancy: simulatedRedundancy(), automation: simulatedAutomation(),
+    pairing: new PairingControl({ folder: data, defaults: { pairing: true, discovery: false } }) };
 }
 
 type World = Awaited<ReturnType<typeof world>>;
@@ -103,6 +105,7 @@ async function start(state: World | null, succeeded = new Set<string>(), request
         { adminToken: ADMIN, backend: state.engine, limiter: new FailureLimiter() }, state.accounts, undefined, state.system,
         { alarms: state.alarms, commands: state.commands }, requests, state.redundancy, undefined,
         { engine: state.automation, save: () => {} },
+        undefined, undefined, undefined, undefined, undefined, undefined, state.pairing,
       );
   const server = app.listen(0, "127.0.0.1");
   await once(server, "listening");
@@ -173,6 +176,11 @@ test("every operation of the contract succeeds with an answer of the declared sh
   await call("PUT /api/v1/history-settings", { auth: ADMIN, body: { retention_hours: 12 } });
   assert.equal((await call("PUT /api/v1/history-settings", { auth: ADMIN, body: { retention_hours: 10_000 } })).status, 400);
   await call("GET /api/v1/history/{node_id}", { auth: READ, params: { node_id: "mpx-1" } });
+  await call("GET /api/v1/pairing-settings", { auth: ADMIN });
+  await call("PUT /api/v1/pairing-settings", { auth: ADMIN, body: { pairing: true } });
+  const pairingCode = (await call("POST /api/v1/pairing/code", { auth: ADMIN, body: { origin: "https://radio.local:18543" } })).body.code as string;
+  await call("GET /api/v1/pairing/{code}", { params: { code: pairingCode } });
+  assert.equal((await call("GET /api/v1/pairing/{code}", { params: { code: pairingCode } })).status, 404);
   assert.equal((await call("GET /api/v1/history/{node_id}", { auth: READ, params: { node_id: "mpx-1" }, query: "?max_points=1" })).status, 400);
   assert.equal((await call("GET /api/v1/history/{node_id}", { auth: READ })).status, 404);
   for (const read of ["GET /api/v1/info", "GET /api/v1/nodes", "GET /api/v1/chain", "GET /api/v1/alarms"]) await call(read, { auth: READ });
