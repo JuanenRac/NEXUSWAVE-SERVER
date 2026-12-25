@@ -193,6 +193,16 @@ test("every operation of the contract succeeds with an answer of the declared sh
   const rds = { settings: "nexuswave-rds=1\npi=C201\n" };
   await call("POST /api/v1/nodes/{node_id}/rds", { auth: admin, params: { node_id: "rds-1" }, body: rds });
   await call("GET /api/v1/commands", { auth: admin });
+  const warning = { settings: "nexuswave-rds=1\npi=C201\news=1\news_alarm=test\n" };
+  assert.equal((await call("POST /api/v1/nodes/{node_id}/rds", { auth: admin, params: { node_id: "rds-1" }, body: warning })).body.error, "ews_disabled");
+  assert.equal((await call("PUT /api/v1/rds-alerts", { auth: admin, body: { ews: true } })).body.ews, true);
+  assert.equal((await call("PUT /api/v1/rds-alerts", { auth: admin, body: {} })).status, 400);
+  assert.equal((await call("POST /api/v1/nodes/{node_id}/rds", { auth: admin, params: { node_id: "rds-1" }, body: warning })).body.error, "not_confirmed");
+  assert.equal((await call("POST /api/v1/nodes/{node_id}/rds", { auth: admin, params: { node_id: "rds-1" }, body: { ...warning, confirm: true } })).status, 202);
+  assert.equal((await call("GET /api/v1/rds-alerts", { auth: READ })).body.active.length, 1);
+  assert.equal((await call("GET /api/v1/emission", { auth: READ })).body.warnings[0].state, "test");
+  assert.equal((await call("POST /api/v1/nodes/{node_id}/rds-warning/end", { auth: admin, params: { node_id: "rds-1" } })).status, 202);
+  assert.equal((await call("POST /api/v1/nodes/{node_id}/rds-warning/end", { auth: admin, params: { node_id: "rds-1" } })).status, 404);
 
   const chain = { chain_id: SIMULATED_CHAIN_ID };
   assert.equal((await call("GET /api/v1/redundancy", { auth: READ })).body.chains[0].active, "main");

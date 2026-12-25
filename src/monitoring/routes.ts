@@ -7,10 +7,12 @@ import { FailureLimiter } from "../limiter";
 import type { AlarmStore } from "./alarms";
 import { COMMAND_NAMES, DEFAULT_TIMEOUT_MS, MAX_TIMEOUT_MS, MIN_TIMEOUT_MS, RDS_APPLY, RF_ON, TECHNICIAN_ONLY, type CommandCenter, type CommandName } from "./commands";
 import { isRdsText } from "../rds/rds";
+import type { RdsAlerts } from "../rds/alerts";
 
 export interface MonitoringOptions {
   alarms: AlarmStore;
   commands: CommandCenter;
+  alerts: RdsAlerts;
   accounts: Accounts;
   adminToken: string | null;
   readable: RequestHandler;
@@ -23,7 +25,7 @@ const isObject = (value: unknown): value is Record<string, unknown> => typeof va
 const onlyKeys = (value: Record<string, unknown>, keys: string[]): boolean => Object.keys(value).every((key) => keys.includes(key));
 
 export function registerMonitoringRoutes(app: Express, options: MonitoringOptions): void {
-  const { alarms, commands, accounts, adminToken, readable } = options;
+  const { alarms, commands, alerts, accounts, adminToken, readable } = options;
   const now = options.now ?? Date.now;
   const operators = allow(accounts, adminToken, options.limiter ?? new FailureLimiter(), "admin", "technician", "operator");
   const small = express.json({ limit: 4096 });
@@ -75,22 +77,31 @@ export function registerMonitoringRoutes(app: Express, options: MonitoringOption
     response.status(202).json(sent);
   });
 
-  app.post("/api/v1/nodes/:node_id/rds", operators, settingsBody, (request, response) => {
+  app.post("/api/v1/nodes/:node_id/rds", operators, settingsBody, async (request, response) => {
     const nodeId = String(request.params.node_id);
     const input = body(request);
-    const { settings, timeout_ms: timeout = DEFAULT_TIMEOUT_MS } = input;
+    const { settings, confirm, timeout_ms: timeout = DEFAULT_TIMEOUT_MS } = input;
     if (
       !NODE_ID.test(nodeId) ||
-      !onlyKeys(input, ["settings", "timeout_ms"]) ||
+      !onlyKeys(input, ["settings", "confirm", "timeout_ms"]) ||
       !isRdsText(settings) ||
+      (confirm !== undefined && typeof confirm !== "boolean") ||
       typeof timeout !== "number" || !Number.isInteger(timeout) || timeout < MIN_TIMEOUT_MS || timeout > MAX_TIMEOUT_MS
     ) {
       return refuse(response, 400, "rejected");
     }
-    const sent = commands.send(nodeId, RDS_APPLY, { settings }, timeout, response.locals.actor as string, now());
+    const actor = response.locals.actor as string;
+    const keys = alerts.check(nodeId, settings, response.locals.role as string, confirm === true);
+    if ("status" in keys) {
+      note(request, response, `refused command ${RDS_APPLY} (${keys.error})`, keys.status, nodeId);
+      return refuse(response, keys.status, keys.error);
+    }
+    const sent = commands.send(nodeId, RDS_APPLY, { settings }, timeout, actor, now());
     if (sent === "no_broker") return refuse(response, 503, "no_broker");
     if (sent === "busy") return refuse(response, 409, "busy");
-    note(request, response, `command ${RDS_APPLY}`, 202, nodeId);
+    await alerts.sent(nodeId, settings, keys, sent, actor, now());
+    const warning = keys.alarm === "test" || keys.alarm === "alarm" ? `, ews ${keys.alarm}` : "";
+    note(request, response, `command ${RDS_APPLY}${warning}`, 202, nodeId);
     response.status(202).json(sent);
   });
 

@@ -6,6 +6,9 @@ import { word } from "./templates";
 import { day } from "./timetable";
 import { type OnTurn } from "./rotation";
 
+/** An emergency alarm or test is started by a person only, never by texts the server composes. */
+const STARTS_WARNING = /^ews_alarm=(test|alarm)\r?$/m;
+
 export const SOURCE_TYPES = ["mqtt", "http", "webhook", "icy", "file"] as const;
 export type SourceType = (typeof SOURCE_TYPES)[number];
 export const TEXT_CASES = ["keep", "title", "upper"] as const;
@@ -214,7 +217,7 @@ function slotValid(value: unknown): boolean {
 export function parseProgramme(value: unknown): Programme | null {
   if (!isObject(value) || !only(value, ["enabled", "settings", "radiotext", "sources", "interrupts", "text_case", "replace", "delay_s", "ps", "language", "frequency_mhz", "slots", "override", "off"])) return null;
   const { enabled, settings, radiotext, sources, interrupts, text_case, replace, delay_s } = value;
-  if (typeof enabled !== "boolean" || !isRdsText(settings) || !(TEXT_CASES as readonly unknown[]).includes(text_case) || !whole(delay_s, 0, 60)) return null;
+  if (typeof enabled !== "boolean" || !isRdsText(settings) || STARTS_WARNING.test(settings) || !(TEXT_CASES as readonly unknown[]).includes(text_case) || !whole(delay_s, 0, 60)) return null;
   if (!items(radiotext, 16) || !radiotext.every(rotationValid)) return null;
   if (!items(value.ps, 16) || !value.ps.every(nameValid) || !(LANGUAGES as readonly unknown[]).includes(value.language)) return null;
   if (!items(sources, 8) || !sources.every((source) => parseSource(source) !== null)) return null;

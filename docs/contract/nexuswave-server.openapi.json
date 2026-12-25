@@ -3696,7 +3696,7 @@
     "/api/v1/nodes/{node_id}/rds": {
       "post": {
         "summary": "Send the RDS settings of a station to an RDS node over MQTT; the node checks them and answers like to any order",
-        "description": "The settings are the text form of the RDS editor: `key=value` lines that begin with `nexuswave-rds=1`, at most 8192 bytes of UTF-8, without control characters other than line ends. The server checks only that; the node applies every rule and refuses with `nack` and the codes of the broken rules in `reason`. It travels as the order `rds.apply` with `arguments.settings`, and is followed with `GET /api/v1/commands`. `POST /api/v1/nodes/{node_id}/commands` does not take this order. It selects data only and never switches RF on.",
+        "description": "The settings are the text form of the RDS editor: `key=value` lines that begin with `nexuswave-rds=1`, at most 8192 bytes of UTF-8, without control characters other than line ends. The server checks only that; the node applies every rule and refuses with `nack` and the codes of the broken rules in `reason`. It travels as the order `rds.apply` with `arguments.settings`, and is followed with `GET /api/v1/commands`. `POST /api/v1/nodes/{node_id}/commands` does not take this order. It selects data only and never switches RF on. Traffic messages (`tmc*`) and emergency warnings (`ews*`) are checked for their ranges and refused with `tmc_invalid`, `tmc_message_invalid` or `ews_invalid`; they need the server switch of each (`GET /api/v1/rds-alerts`), off from the factory (`ews_alarm=off` is always taken). An alarm or a test needs an administrator or a technician and `confirm`, is written to the emission log, and ends at its time limit (`ews_max_min`, 30 minutes when absent, 0 none): the server then sends the same settings with `ews_alarm=off`. While one is on, new settings for that node have to say `ews_alarm` (`warning_on`), and the live texts wait. Nothing of this has been checked against a receiver.",
         "security": [
           {
             "session": []
@@ -3736,6 +3736,10 @@
                     "type": "integer",
                     "minimum": 1000,
                     "maximum": 600000
+                  },
+                  "confirm": {
+                    "type": "boolean",
+                    "description": "Required true when the settings start or keep an emergency alarm or test (`ews_alarm=alarm` or `test`)."
                   }
                 }
               }
@@ -3754,7 +3758,7 @@
             }
           },
           "400": {
-            "description": "Not what is asked, or a text that is not in the form of the settings (`rejected`)",
+            "description": "Not what is asked, or a text that is not in the form of the settings (`rejected`); traffic message or warning keys out of range (`tmc_invalid`, `tmc_message_invalid`, `ews_invalid`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -3774,7 +3778,7 @@
             }
           },
           "403": {
-            "description": "The account has not the role (`forbidden`)",
+            "description": "The account has not the role (`forbidden`), also to start a warning; or the server switch is off (`tmc_disabled`, `ews_disabled`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -3784,7 +3788,7 @@
             }
           },
           "409": {
-            "description": "Too many orders are waiting (`busy`)",
+            "description": "Too many orders are waiting (`busy`); a warning without `confirm` (`not_confirmed`); or a warning is on and the settings do not say `ews_alarm` (`warning_on`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -3836,7 +3840,13 @@
           "admin",
           "technician",
           "operator"
-        ]
+        ],
+        "x-nexuswave-settings-roles": {
+          "ews_alarm": [
+            "admin",
+            "technician"
+          ]
+        }
       }
     },
     "/api/v1/nodes/{node_id}/rds-live": {
@@ -6458,6 +6468,281 @@
           }
         }
       }
+    },
+    "/api/v1/rds-alerts": {
+      "get": {
+        "summary": "The server switches of traffic messages and emergency warnings, and the warnings that are on",
+        "security": [
+          {},
+          {
+            "readToken": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "x-nexuswave-roles": [
+          "admin",
+          "technician",
+          "operator",
+          "observer"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RdsAlerts"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "A read token is configured and it is missing or wrong (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many wrong read tokens from this address (`too_many_attempts`); `Retry-After` gives the seconds to wait; or over the request limit of the server (`rate_limited`)",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Switch the sending of traffic messages or of emergency warnings on or off",
+        "description": "Both are off from the factory. Switching one off does not take anything off a node by itself: a warning that is on is ended with `POST /api/v1/nodes/{node_id}/rds-warning/end`, and the live texts stop carrying the keys of what is off. Not checked against any receiver.",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "adminToken": []
+          }
+        ],
+        "x-nexuswave-roles": [
+          "admin"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RdsAlertSwitches"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RdsAlerts"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not what is asked (`rejected`, `invalid_json`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The account has not the role (`forbidden`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body is too large (`payload_too_large`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many wrong attempts from this address (`too_many_attempts`); or over the request limit of the server (`rate_limited`); `Retry-After` gives the seconds to wait",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Neither an administrator token nor account exists (`admin_disabled`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/nodes/{node_id}/rds-warning/end": {
+      "post": {
+        "summary": "End the emergency alarm or test that is on at an RDS node",
+        "description": "Sends again the settings the warning was started with, with `ews_alarm=off`, as the order `rds.apply`, and closes the entry of the emission log.",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "adminToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "node_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Sent; follow it with `GET /api/v1/commands`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandState"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The account has not the role (`forbidden`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Too many orders are waiting (`busy`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many wrong attempts from this address (`too_many_attempts`); or over the request limit of the server (`rate_limited`); `Retry-After` gives the seconds to wait",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No MQTT broker is connected (`no_broker`), or neither an administrator token nor account exists (`admin_disabled`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No warning is on at that node (`not_found`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          }
+        },
+        "x-nexuswave-roles": [
+          "admin",
+          "technician",
+          "operator"
+        ]
+      }
     }
   },
   "components": {
@@ -8641,6 +8926,13 @@
               "$ref": "#/components/schemas/Silence"
             },
             "description": "The silences the nodes reported (alarm `level_silence`, `silence` or `both_silent`, or the silence mark of the chain meters), newest first."
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RdsWarning"
+            },
+            "description": "Emergency alarms and tests of RDS, newest first. Absent in a server from before them."
           }
         }
       },
@@ -10065,6 +10357,121 @@
             ],
             "pattern": "^[0-9a-f]{64}$",
             "description": "SHA-256 of the certificate of the HTTPS port; null when the server does not have it."
+          }
+        }
+      },
+      "RdsAlertSwitches": {
+        "type": "object",
+        "required": [],
+        "additionalProperties": false,
+        "properties": {
+          "tmc": {
+            "type": "boolean",
+            "description": "Settings with traffic messages (`tmc=1`) may be sent."
+          },
+          "ews": {
+            "type": "boolean",
+            "description": "Emergency warnings (`ews=1`, and an alarm or a test) may be sent."
+          }
+        }
+      },
+      "RdsWarning": {
+        "type": "object",
+        "required": [
+          "sequence",
+          "node_id",
+          "state",
+          "start_ms",
+          "max_s",
+          "by",
+          "answered",
+          "simulated"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "sequence": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "node_id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "test",
+              "alarm"
+            ]
+          },
+          "start_ms": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "end_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Absent while the server holds the warning as on."
+          },
+          "end_reason": {
+            "type": "string",
+            "enum": [
+              "ended",
+              "expired",
+              "refused",
+              "replaced"
+            ],
+            "description": "`ended` by a person, `expired` at its time limit, `refused` by the node, `replaced` by the other of test and alarm."
+          },
+          "max_s": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 86400,
+            "description": "Its time limit in seconds (`ews_max_min` of the settings, 30 minutes when absent); 0: none."
+          },
+          "by": {
+            "type": "string",
+            "description": "Who started it."
+          },
+          "ended_by": {
+            "type": "string"
+          },
+          "answered": {
+            "type": "boolean",
+            "description": "The node acknowledged the order that started it. False says nothing about what is on air."
+          },
+          "simulated": {
+            "type": "boolean",
+            "description": "True: the node is a simulated one; nothing was on air."
+          }
+        }
+      },
+      "RdsAlerts": {
+        "type": "object",
+        "required": [
+          "tmc",
+          "ews",
+          "kept",
+          "active"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "tmc": {
+            "type": "boolean"
+          },
+          "ews": {
+            "type": "boolean"
+          },
+          "kept": {
+            "type": "boolean",
+            "description": "True: the switches and the log survive a restart."
+          },
+          "active": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RdsWarning"
+            },
+            "description": "The warnings the server holds as on, newest first."
           }
         }
       }

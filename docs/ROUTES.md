@@ -47,6 +47,9 @@
 | POST | `/api/v1/nodes/{node_id}/commands` | administrator, technician or operator: an order to a node over MQTT; `transmitter.start` needs `confirm` |
 | GET | `/api/v1/commands` | administrator, technician or operator |
 | POST | `/api/v1/nodes/{node_id}/rds` | administrator, technician or operator: the RDS settings of a station, sent to an RDS node over MQTT |
+| GET | `/api/v1/rds-alerts` | as the other reads: the switches of traffic messages and emergency warnings and the warnings that are on ([RDS_ALERTS.md](RDS_ALERTS.md)) |
+| PUT | `/api/v1/rds-alerts` | administrator: `tmc` and `ews`, one or both; off from the factory |
+| POST | `/api/v1/nodes/{node_id}/rds-warning/end` | administrator, technician or operator: end the alarm or test that is on |
 | GET | `/api/v1/nodes/{node_id}/rds-live` | administrator, technician or operator: the live texts of the RDS of a node and what they are doing ([RDS_LIVE.md](RDS_LIVE.md)) |
 | PUT | `/api/v1/nodes/{node_id}/rds-live` | administrator or technician: set them; off until `enabled` is true |
 | POST | `/api/v1/nodes/{node_id}/rds-live/sources/{source_id}/value` | administrator, technician or operator: the value of a webhook source |
