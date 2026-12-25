@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.0.6] - Live RDS, power timetable, broadcast log and monitoring web option
+
 - A power above the maximum the transmitter node reports is limited to it, in the timetable and in a setpoint by hand; the status and the answer of the order carry `limited` (`requested_w`, `max_w`).
 - The power timetable resumes by itself when a node goes silent: a fault, an open interlock, mute or a critical alarm of a node hold it only while its last report is fresh (3 minutes), without waiting for a good report. The interlock protection stays at the node.
 - RDS settings with the timetable of the node, free groups, open data applications and the "now playing" and UECP inputs are passed on as written, by the order `rds.apply` and by the live texts; documented in `docs/RDS_LIVE.md` with the warning that those inputs have no password. Tried with a simulated node only.
