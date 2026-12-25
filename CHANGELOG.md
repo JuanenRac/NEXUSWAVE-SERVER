@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- A power above the maximum the transmitter node reports is limited to it, in the timetable and in a setpoint by hand; the status and the answer of the order carry `limited` (`requested_w`, `max_w`).
+- The power timetable resumes by itself when a node goes silent: a fault, an open interlock, mute or a critical alarm of a node hold it only while its last report is fresh (3 minutes), without waiting for a good report. The interlock protection stays at the node.
 - RDS settings with the timetable of the node, free groups, open data applications and the "now playing" and UECP inputs are passed on as written, by the order `rds.apply` and by the live texts; documented in `docs/RDS_LIVE.md` with the warning that those inputs have no password. Tried with a simulated node only.
 - `deploy/update.py --monitoring-web` turns on the web page of NEXUSWAVE-MONITORING over HTTPS on port 18195, with a certificate of its own handed to the service by systemd; `--no-monitoring-web` turns it off. Off unless asked for, and it needs the monitoring service installed. Rehearsed in a container, not on the board.
 - What the node of a transmitter reported (`GET /api/v1/nodes/{node_id}/power-schedule`) also gives its frequency (`frequency_mhz`) and whether it takes power orders (`power_control`, null until the node has sent its capabilities). Tried with simulated nodes only.

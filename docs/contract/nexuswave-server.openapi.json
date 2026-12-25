@@ -5796,7 +5796,7 @@
     "/api/v1/nodes/{node_id}/power": {
       "post": {
         "summary": "Send one power setpoint to the node of a transmitter",
-        "description": "It travels as the order `transmitter.power.set` with `arguments.power_w`, and is followed with `GET /api/v1/commands`. The node applies its own maximum (`done` with `limited_to_node_maximum`) and refuses with `nack`: `power_control_off`, `no_node_maximum`, `no_transmitter_adapter`, `invalid_power`, `fault`, `interlock_open`, `muted`. It never switches RF on.",
+        "description": "It travels as the order `transmitter.power.set` with `arguments.power_w`, and is followed with `GET /api/v1/commands`. A power above the maximum the node reported is sent as that maximum, and the answer carries `limited`. The node applies its own maximum too (`done` with `limited_to_node_maximum`) and refuses with `nack`: `power_control_off`, `no_node_maximum`, `no_transmitter_adapter`, `invalid_power`, `fault`, `interlock_open`, `muted`. It never switches RF on.",
         "security": [
           {
             "session": []
@@ -5848,7 +5848,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CommandState"
+                  "$ref": "#/components/schemas/PowerOrderSent"
                 }
               }
             }
@@ -9252,7 +9252,7 @@
               "mute",
               null
             ],
-            "description": "`fault` (a critical alarm or a latched fault of the node), `interlock` and `mute` (of the node or of the programme) come before the timetable and hold the level at 0."
+            "description": "`fault` (a critical alarm or a latched fault of the node), `interlock` and `mute` (of the node or of the programme) come before the timetable and hold the level at 0. What a node reported holds only while its last report is fresh (3 minutes); then the timetable resumes by itself."
           },
           "next": {
             "type": [
@@ -9431,6 +9431,110 @@
               "reason": {
                 "type": "string",
                 "maxLength": 256
+              }
+            }
+          },
+          "limited": {
+            "type": "object",
+            "description": "Present when the power asked for is above the maximum the node reported: it was limited to that maximum.",
+            "required": [
+              "requested_w",
+              "max_w"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "requested_w": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100000
+              },
+              "max_w": {
+                "type": "number",
+                "minimum": 0
+              }
+            }
+          }
+        }
+      },
+      "PowerOrderSent": {
+        "type": "object",
+        "required": [
+          "request_id",
+          "node_id",
+          "name",
+          "status",
+          "sent_ms",
+          "updated_ms",
+          "expires_ms",
+          "actor"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "type": "string"
+          },
+          "node_id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+          },
+          "name": {
+            "type": "string",
+            "enum": [
+              "identify",
+              "restart",
+              "transmitter.start",
+              "transmitter.stop",
+              "rds.apply",
+              "transmitter.power.set"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "sent",
+              "acknowledged",
+              "done",
+              "rejected",
+              "failed",
+              "timed_out"
+            ]
+          },
+          "sent_ms": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "updated_ms": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "expires_ms": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "actor": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 256
+          },
+          "limited": {
+            "type": "object",
+            "description": "Present when the power asked for is above the maximum the node reported: it was limited to that maximum.",
+            "required": [
+              "requested_w",
+              "max_w"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "requested_w": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100000
+              },
+              "max_w": {
+                "type": "number",
+                "minimum": 0
               }
             }
           }

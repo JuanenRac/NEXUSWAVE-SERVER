@@ -54,6 +54,12 @@ interface Entry {
   sent: Sent | null;
 }
 
+/** A power asked for above the maximum of the node, and the maximum it was limited to. */
+export interface Limited {
+  requested_w: number;
+  max_w: number;
+}
+
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 const isChange = (value: unknown): value is PowerChange =>
   isObject(value) && Number.isSafeInteger(value.at_ms) && typeof value.power_w === "number" && Number.isFinite(value.power_w) &&
@@ -63,6 +69,8 @@ export class PowerSchedules {
   private readonly nodes = new Map<string, Entry>();
   private readonly reports = new Map<string, NodeReport>();
   private readonly powerControl = new Map<string, boolean>();
+  /** The maximum each node last reported; kept when the report itself is forgotten. */
+  private readonly maxima = new Map<string, number>();
   private changed = false;
   private writing: Promise<unknown> = Promise.resolve();
 
@@ -109,10 +117,24 @@ export class PowerSchedules {
     const report = parseReport(message, nowMs);
     if (report === null || (!this.reports.has(message.source) && this.reports.size >= MAX_REPORTS)) return;
     this.reports.set(message.source, report);
+    if (report.max_w !== null && report.max_w > 0) this.maxima.set(message.source, report.max_w);
+    else if (report.max_w === 0) this.maxima.delete(message.source);
   }
 
-  private hold(nodeId: string, programme: PowerProgramme): Hold | null {
-    return holdOf(this.reports.get(nodeId), this.link?.critical(nodeId) === true, programme.mute);
+  /** The timetable as it runs: never over the maximum of the node. */
+  private effective(nodeId: string, programme: PowerProgramme): PowerProgramme {
+    const nodeMax = this.maxima.get(nodeId);
+    return nodeMax === undefined || nodeMax >= programme.max_w ? programme : { ...programme, max_w: nodeMax };
+  }
+
+  /** What a power is limited to by the maximum of the node, or null when the node takes it as it is. */
+  limit(nodeId: string, wantedW: number): Limited | null {
+    const nodeMax = this.maxima.get(nodeId);
+    return nodeMax === undefined || wantedW <= nodeMax ? null : { requested_w: wantedW, max_w: nodeMax };
+  }
+
+  private hold(nodeId: string, programme: PowerProgramme, nowMs: number): Hold | null {
+    return holdOf(this.reports.get(nodeId), this.link?.critical(nodeId) === true, programme.mute, nowMs);
   }
 
   /** One turn of the clock. A timetable that is off asks for nothing. */
@@ -124,9 +146,9 @@ export class PowerSchedules {
         continue;
       }
       const target = entry.level.target_w;
-      const hold = this.hold(nodeId, entry.programme);
+      const hold = this.hold(nodeId, entry.programme, nowMs);
       // A held node goes to zero at once; when it is released the level comes back with the ramp.
-      entry.level = hold === null ? advance(entry.programme, entry.level, nowMs) : { level_w: 0, target_w: 0, from_w: 0, since_ms: nowMs };
+      entry.level = hold === null ? advance(this.effective(nodeId, entry.programme), entry.level, nowMs) : { level_w: 0, target_w: 0, from_w: 0, since_ms: nowMs };
       const now = entry.level.target_w;
       if (now !== target && now !== null) {
         const reason = hold ?? powerAt(entry.programme, new Date(nowMs)).reason;
@@ -178,23 +200,25 @@ export class PowerSchedules {
   }
 
   /** Whether the timetable of a node is the one that sends its power, and what holds it. */
-  control(nodeId: string): { timetable: boolean; hold: Hold | null } {
+  control(nodeId: string, nowMs: number): { timetable: boolean; hold: Hold | null } {
     const programme = this.nodes.get(nodeId)?.programme ?? emptyPower();
-    return { timetable: programme.enabled && programme.send, hold: this.hold(nodeId, programme) };
+    return { timetable: programme.enabled && programme.send, hold: this.hold(nodeId, programme, nowMs) };
   }
 
   status(nodeId: string, nowMs: number) {
     const entry = this.nodes.get(nodeId) ?? this.entry(emptyPower());
     const now = new Date(nowMs);
     const on = entry.programme.enabled && clockKnown(now);
-    const hold = this.hold(nodeId, entry.programme);
+    const hold = this.hold(nodeId, entry.programme, nowMs);
+    const limited = on && hold === null ? this.limit(nodeId, powerAt(entry.programme, now).power_w) : null;
     const report = this.reports.get(nodeId);
     const order = entry.sent === null ? undefined : this.link?.command(entry.sent.request_id, nowMs);
     return {
       programme: entry.programme,
       level_w: entry.level.level_w,
       reason: entry.programme.enabled && hold !== null ? hold : on ? powerAt(entry.programme, now).reason : null,
-      next: on && hold === null ? nextPower(entry.programme, now) : null,
+      next: on && hold === null ? nextPower(this.effective(nodeId, entry.programme), now) : null,
+      ...(limited === null ? {} : { limited }),
       clock_ok: clockKnown(now),
       // False only with a report of a node that measures.
       simulated: report === undefined || report.simulated,
@@ -271,7 +295,7 @@ export function registerPowerRoutes(app: Express, options: {
     response.json(power.status(nodeId, now()));
   });
 
-  // One power setpoint by hand. The node applies its own maximum and answers.
+  // One power setpoint by hand, limited to the maximum the node reported. The node applies its own maximum too and answers.
   app.post("/api/v1/nodes/:node_id/power", editors, express.json({ limit: 1024 }), (request, response) => {
     const nodeId = String(request.params.node_id);
     const input = (request.body ?? {}) as Record<string, unknown>;
@@ -283,20 +307,23 @@ export function registerPowerRoutes(app: Express, options: {
     ) {
       return void response.status(400).json({ error: "rejected" });
     }
-    const { timetable, hold } = power.control(nodeId);
+    const { timetable, hold } = power.control(nodeId, now());
     // A timetable that sends would undo it: a choice by hand is made there, with its override.
     if (timetable) return void response.status(409).json({ error: "timetable" });
     if (hold !== null && wanted > 0) return void response.status(409).json({ error: hold });
-    const sent = commands.send(nodeId, POWER_SET, { power_w: wanted }, timeout, response.locals.actor as string, now());
+    // Above the maximum of the node the order goes with that maximum, and the answer says so.
+    const limited = power.limit(nodeId, wanted);
+    const asked = limited === null ? wanted : limited.max_w;
+    const sent = commands.send(nodeId, POWER_SET, { power_w: asked }, timeout, response.locals.actor as string, now());
     if (sent === "no_broker") return void response.status(503).json({ error: "no_broker" });
     if (sent === "busy") return void response.status(409).json({ error: "busy" });
     accounts.audit.write({
       actor: response.locals.actor as string,
       address: address(request),
-      action: `command ${POWER_SET} ${wanted} W`,
+      action: `command ${POWER_SET} ${asked} W${limited === null ? "" : `, limited from ${wanted} W`}`,
       status: 202,
       target: nodeId,
     });
-    response.status(202).json(sent);
+    response.status(202).json(limited === null ? sent : { ...sent, limited });
   });
 }
