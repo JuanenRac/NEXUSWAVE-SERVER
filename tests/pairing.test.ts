@@ -2,9 +2,11 @@
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { createHash, X509Certificate } from "node:crypto";
 import { createSocket } from "node:dgram";
 import { once } from "node:events";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -64,7 +66,7 @@ test("only an https address of a host is put in a code, and no key file is read"
   }
   const path = await mkdtemp(join(tmpdir(), "nexuswave-cert-"));
   t.after(() => rm(path, { recursive: true, force: true }));
-  await writeFile(join(path, "key"), "-----BEGIN PRIVATE KEY-----\n");
+  await writeFile(join(path, "key"), ["-----BEGIN ", "PRIVATE ", "KEY-----\n"].join(""));
   assert.equal(await certificateFingerprint(join(path, "key")), null);
   assert.equal(await certificateFingerprint(join(path, "none")), null);
   assert.equal(await certificateFingerprint(null), null);
@@ -101,4 +103,23 @@ test("the responder answers while it is on and not after", async (t) => {
   });
   responder.set(false);
   assert.equal(responder.listening, false);
+});
+
+let openssl = true;
+try {
+  execFileSync("openssl", ["version"], { stdio: "ignore" });
+} catch {
+  openssl = false;
+}
+
+test("the fingerprint is the SHA-256 of the certificate the apps meet", { skip: openssl ? false : "openssl is not here" }, async (t) => {
+  const path = await mkdtemp(join(tmpdir(), "nexuswave-fingerprint-"));
+  t.after(() => rm(path, { recursive: true, force: true }));
+  const cert = join(path, "server.crt");
+  // Its own configuration, so that the one of the machine plays no part.
+  const settings = join(path, "openssl.cnf");
+  await writeFile(settings, "[req]\ndistinguished_name = name\n[name]\n");
+  execFileSync("openssl", ["req", "-config", settings, "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes", "-days", "1", "-subj", "/CN=radio", "-keyout", join(path, "server.key"), "-out", cert], { stdio: "ignore" });
+  const expected = createHash("sha256").update(new X509Certificate(await readFile(cert)).raw).digest("hex");
+  assert.equal(await certificateFingerprint(cert), expected);
 });

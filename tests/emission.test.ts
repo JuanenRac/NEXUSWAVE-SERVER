@@ -12,6 +12,7 @@ import { createApp } from "../src/app";
 import { Automation } from "../src/automation/engine";
 import { INITIAL_SCHEDULE } from "../src/automation/schedule";
 import { EMISSION_FILE, EmissionLog, HEARTBEAT_MS, MAX_ENTRIES } from "../src/emission/log";
+import { SilenceLog } from "../src/emission/silence";
 import { NodeRegistry } from "../src/registry";
 import { DataDir } from "../src/storage";
 
@@ -101,4 +102,15 @@ test("the route says whether anything records, and refuses a bad range", async (
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/v1/emission`;
   assert.deepEqual(await (await fetch(url)).json(), { available: false, simulated: false, entries: [], silences: [] });
   for (const query of ["?limit=0", "?limit=x", "?from_ms=2&to_ms=1", "?from_ms=-1"]) assert.equal((await fetch(url + query)).status, 400, query);
+});
+
+test("a silence a real node reports with the code of the catalogue is written down, unless the recording is off", async () => {
+  const log = new SilenceLog();
+  const alarm = { node_id: "mpx-1", code: "level_silence", severity: "critical" as const, active: true };
+  log.alarm(alarm, 1000);
+  log.alarm({ ...alarm, active: false }, 3000);
+  assert.deepEqual(log.query(0, 10_000, 10).map(({ node_id, start_ms, end_ms, simulated }) => [node_id, start_ms, end_ms, simulated]), [["mpx-1", 1000, 3000, false]]);
+  await log.setEnabled(false, 4000);
+  log.alarm(alarm, 5000);
+  assert.equal(log.query(0, 10_000, 10).length, 1);
 });

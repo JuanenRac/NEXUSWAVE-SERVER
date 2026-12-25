@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Emission log: the silence a real node reports with the alarm of the catalogue, `level_silence`, is now recorded too; before only `silence`, `both_silent` and the chain meters were. Recording is on from the factory, with its switch. Not tried with a real node.
 - Pairing a phone by QR: an administrator makes a code of one use and five minutes; the app reads from it the address and the fingerprint of the certificate, and the person still signs in. Off from the factory.
 - Discovery on the local network: while its switch is on, the server answers the apps that look for it (UDP 18545, local addresses only). Off from the factory.
 - Both switches are changed by an administrator, kept in the data folder and included in the encrypted backup. New routes: `/api/v1/pairing-settings`, `/api/v1/pairing/code` and `/api/v1/pairing/{code}` ([PAIRING.md](docs/PAIRING.md)).

@@ -8640,7 +8640,7 @@
             "items": {
               "$ref": "#/components/schemas/Silence"
             },
-            "description": "The silences the nodes reported (alarm `silence` or `both_silent`, or the silence mark of the chain meters), newest first."
+            "description": "The silences the nodes reported (alarm `level_silence`, `silence` or `both_silent`, or the silence mark of the chain meters), newest first."
           }
         }
       },
