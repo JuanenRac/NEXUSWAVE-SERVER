@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.0.8] - Sign-in and level data for the new Studio
+
 - The simulated input levels move around -18 dBFS, a realistic programme level, instead of close to full scale.
 
 ## [0.0.7] - Pairing by QR, discovery, traffic messages and emergency warnings
