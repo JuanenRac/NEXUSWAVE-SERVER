@@ -3696,7 +3696,7 @@
     "/api/v1/nodes/{node_id}/rds": {
       "post": {
         "summary": "Send the RDS settings of a station to an RDS node over MQTT; the node checks them and answers like to any order",
-        "description": "The settings are the text form of the RDS editor: `key=value` lines that begin with `nexuswave-rds=1`, at most 8192 bytes of UTF-8, without control characters other than line ends. The server checks only that; the node applies every rule and refuses with `nack` and the codes of the broken rules in `reason`. It travels as the order `rds.apply` with `arguments.settings`, and is followed with `GET /api/v1/commands`. `POST /api/v1/nodes/{node_id}/commands` does not take this order. It selects data only and never switches RF on. Traffic messages (`tmc*`) and emergency warnings (`ews*`) are checked for their ranges and refused with `tmc_invalid`, `tmc_message_invalid` or `ews_invalid`; they need the server switch of each (`GET /api/v1/rds-alerts`), off from the factory (`ews_alarm=off` is always taken). An alarm or a test needs an administrator or a technician and `confirm`, is written to the emission log, and ends at its time limit (`ews_max_min`, 30 minutes when absent, 0 none): the server then sends the same settings with `ews_alarm=off`. While one is on, new settings for that node have to say `ews_alarm` (`warning_on`), and the live texts wait. Nothing of this has been checked against a receiver.",
+        "description": "The settings are the text form of the RDS editor: `key=value` lines that begin with `nexuswave-rds=1`, at most 8192 bytes of UTF-8, without control characters other than line ends. The server checks only that; the node applies every rule and refuses with `nack` and the codes of the broken rules in `reason`. It travels as the order `rds.apply` with `arguments.settings`, and is followed with `GET /api/v1/commands`. `POST /api/v1/nodes/{node_id}/commands` does not take this order. It selects data only and never switches RF on. Traffic messages (`tmc*`) and emergency warnings (`ews*`) are checked for their ranges and refused with `tmc_invalid`, `tmc_message_invalid` or `ews_invalid`; they need the server switch of each (`GET /api/v1/rds-alerts`), off from the factory (`ews_alarm=off` is always taken). An alarm or a test needs an administrator or a technician (or an operator while the server switch `operator_start` is on, off from the factory) and `confirm`, is written to the emission log, and ends at its time limit (`ews_max_min`, 30 minutes when absent, 0 none): the server then sends the same settings with `ews_alarm=off`. While one is on, new settings for that node have to say `ews_alarm` (`warning_on`), and the live texts wait. Nothing of this has been checked against a receiver.",
         "security": [
           {
             "session": []
@@ -10372,6 +10372,10 @@
           "ews": {
             "type": "boolean",
             "description": "Emergency warnings (`ews=1`, and an alarm or a test) may be sent."
+          },
+          "operator_start": {
+            "type": "boolean",
+            "description": "An operator may start an alarm or a test too, with the same confirmation and record. Off from the factory."
           }
         }
       },
@@ -10451,6 +10455,7 @@
         "required": [
           "tmc",
           "ews",
+          "operator_start",
           "kept",
           "active"
         ],
@@ -10472,6 +10477,10 @@
               "$ref": "#/components/schemas/RdsWarning"
             },
             "description": "The warnings the server holds as on, newest first."
+          },
+          "operator_start": {
+            "type": "boolean",
+            "description": "An operator may start an alarm or a test too, with the same confirmation and record. Off from the factory."
           }
         }
       }

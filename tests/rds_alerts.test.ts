@@ -37,7 +37,7 @@ function world(folder: DataDir | null = null) {
 
 test("both are off from the factory, and switching an alarm off is always possible", async () => {
   const { alerts, send } = world();
-  assert.deepEqual(alerts.state, { tmc: false, ews: false });
+  assert.deepEqual(alerts.state, { tmc: false, ews: false, operator_start: false });
   assert.equal(await send(`${HEAD}tmc=1\ntmc_ltn=1\n`, 0), "tmc_disabled");
   assert.equal(await send(ALARM, 0), "ews_disabled");
   assert.equal(await send(`${HEAD}ews=1\n`, 0), "ews_disabled");
@@ -93,7 +93,7 @@ test("a refusal of the node ends the warning; a restart of the server keeps it",
   await send(ALARM, 0);
   const again = new RdsAlerts(commands, folder);
   await again.load();
-  assert.deepEqual([again.state, again.isOn("rds-1")], [{ tmc: false, ews: true }, true]);
+  assert.deepEqual([again.state, again.isOn("rds-1")], [{ tmc: false, ews: true, operator_start: false }, true]);
   commands.reply({ msg_type: "node.command.result", source: "rds-1", correlation_id: "order-1", result: "nack", payload: {} } as never, 10);
   await again.tick(20);
   assert.equal(again.query(0, 100, 1)[0].end_reason, "refused");
@@ -124,4 +124,14 @@ test("the texts the server composes never start an alarm and leave out what is o
   assert.equal(withAlarmOff(ALARM), `${HEAD}ews=1\news_alarm=off\n`);
   assert.equal(parseProgramme({ ...emptyProgramme(), settings: ALARM }), null);
   assert.notEqual(parseProgramme({ ...emptyProgramme(), settings: `${HEAD}ews=1\news_alarm=off\n` }), null);
+});
+
+test("an operator starts an alarm only while the server allows it, with the same confirmation and record", async () => {
+  const { alerts, send } = world();
+  await alerts.change({ ews: true, operator_start: true });
+  assert.equal(await send(ALARM, 0, "operator", false), "not_confirmed");
+  assert.equal(await send(ALARM, 1000, "operator"), "sent");
+  assert.equal(alerts.query(0, 10_000, 1)[0].state, "alarm");
+  await alerts.change({ operator_start: false });
+  assert.equal(await send(ALARM, 2000, "operator"), "forbidden");
 });

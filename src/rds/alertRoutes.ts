@@ -33,7 +33,7 @@ export function registerAlertRoutes(app: Express, options: {
     const switches = parseAlertSwitches(request.body);
     if (switches === null) return void response.status(400).json({ error: "rejected" });
     await alerts.change(switches);
-    note(request, response, `rds tmc ${alerts.state.tmc ? "on" : "off"}, ews ${alerts.state.ews ? "on" : "off"}`, 200, "rds-alerts");
+    note(request, response, `rds tmc ${alerts.state.tmc ? "on" : "off"}, ews ${alerts.state.ews ? "on" : "off"}, operator start ${alerts.state.operator_start ? "on" : "off"}`, 200, "rds-alerts");
     response.json(answer());
   });
 

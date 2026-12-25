@@ -15,6 +15,8 @@ export const LIMIT_ACTOR = "time-limit";
 export interface AlertSwitches {
   tmc: boolean;
   ews: boolean;
+  /** An operator may start an alarm or a test too. */
+  operator_start: boolean;
 }
 
 export type EndReason = "ended" | "expired" | "refused" | "replaced";
@@ -50,13 +52,13 @@ const shown = ({ settings: _settings, request_id: _request, ...warning }: Kept):
 export function parseAlertSwitches(value: unknown): Partial<AlertSwitches> | null {
   if (!isObject(value)) return null;
   const entries = Object.entries(value);
-  return entries.length > 0 && entries.every(([key, item]) => (key === "tmc" || key === "ews") && typeof item === "boolean")
+  return entries.length > 0 && entries.every(([key, item]) => (key === "tmc" || key === "ews" || key === "operator_start") && typeof item === "boolean")
     ? (value as Partial<AlertSwitches>)
     : null;
 }
 
 export class RdsAlerts {
-  private switches: AlertSwitches = { tmc: false, ews: false };
+  private switches: AlertSwitches = { tmc: false, ews: false, operator_start: false };
   private entries: Kept[] = [];
   private sequence = 0;
   private queue: Promise<unknown> = Promise.resolve();
@@ -80,12 +82,13 @@ export class RdsAlerts {
     if (this.folder === null) return;
     const saved = await this.folder.read(ALERTS_FILE);
     if (saved === null) return;
-    const { tmc, ews, warnings } = saved as { tmc?: unknown; ews?: unknown; warnings?: unknown };
+    const { tmc, ews, operator_start: operatorStart, warnings } = saved as { tmc?: unknown; ews?: unknown; operator_start?: unknown; warnings?: unknown };
     const valid = Array.isArray(warnings) && warnings.every((item) => isObject(item) && typeof item.node_id === "string" &&
       (item.state === "test" || item.state === "alarm") && Number.isInteger(item.sequence) && Number.isInteger(item.start_ms) &&
       Number.isInteger(item.max_s) && typeof item.settings === "string" && typeof item.request_id === "string");
     if (typeof tmc !== "boolean" || typeof ews !== "boolean" || !valid) throw new Error(`${this.folder.file(ALERTS_FILE)} is not a list of RDS warnings`);
-    this.switches = { tmc, ews };
+    // A file from before this switch leaves it off.
+    this.switches = { tmc, ews, operator_start: operatorStart === true };
     // A warning that was on stays so: a restart of the server does not end it at the node. Its limit goes on.
     this.entries = (warnings as Kept[]).slice(-MAX_WARNINGS);
     this.sequence = this.entries.at(-1)?.sequence ?? 0;
@@ -129,7 +132,7 @@ export class RdsAlerts {
     const keys = readAlertKeys(settings);
     if ("error" in keys) return { status: 400, error: keys.error };
     const starts = keys.alarm === "test" || keys.alarm === "alarm";
-    if (starts && role === "operator") return { status: 403, error: "forbidden" };
+    if (starts && role === "operator" && !this.switches.operator_start) return { status: 403, error: "forbidden" };
     if (keys.tmc && !this.switches.tmc) return { status: 403, error: "tmc_disabled" };
     // Switching an alarm off is always possible, also with the warnings switched off.
     if ((starts || (keys.ews && keys.alarm !== "off")) && !this.switches.ews) return { status: 403, error: "ews_disabled" };
@@ -226,7 +229,7 @@ export class RdsAlerts {
   backup() {
     return {
       key: "rds_alerts",
-      read: (): unknown => (this.switches.tmc || this.switches.ews ? this.state : null),
+      read: (): unknown => (this.switches.tmc || this.switches.ews || this.switches.operator_start ? this.state : null),
       parse: (value: unknown): unknown => parseAlertSwitches(value),
       write: (parsed: unknown): Promise<void> => this.change(parsed as Partial<AlertSwitches>),
     };
