@@ -9,6 +9,8 @@ User=nexuswave
 Group=nexuswave
 WorkingDirectory=/opt/nexuswave/server/current
 EnvironmentFile=/opt/nexuswave/etc/server.env
+# The public certificate only, for the fingerprint that a pairing QR carries.
+LoadCredential=tls.crt:/opt/nexuswave/etc/tls/server.crt
 ExecStart=/usr/bin/node dist/server.mjs
 Restart=on-failure
 RestartSec=3

@@ -49,6 +49,10 @@ It adds the service `nexuswave-screen-http` on port 18544. It answers only addre
 
 NEXUSWAVE-MONITORING is added when its release is signed and the installer of the server release can run it. The steps below do the same by hand.
 
+### Pairing by QR and discovery (off unless switched on)
+
+An administrator switches them in Studio ([PAIRING.md](PAIRING.md)). Discovery listens on UDP port 18545 while it is on and answers only addresses of the local network. An installation made before the server unit received the certificate needs the installer run once more, so that the QR carries its fingerprint.
+
 ## Steps
 
 ```

@@ -1,5 +1,6 @@
 // NEXUSWAVE-SERVER - settings from the environment.
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
+import { join } from "node:path";
 import { mqttSecurityFrom, type MqttSecurity } from "./mqttSecurity";
 
 export interface Config {
@@ -58,12 +59,27 @@ export interface Config {
   hostCheck: boolean;
   /** An open event socket is closed when its login stops being valid. */
   eventsRecheck: boolean;
+  /** What the pairing switches are until an administrator chooses; off unless set to 1. */
+  pairing: boolean;
+  discovery: boolean;
+  discoveryPort: number;
+  /** The HTTPS port the apps connect to, told to those that look for the server. */
+  publicPort: number;
+  /** The public certificate of that port, for the fingerprint in a QR; null: none is known. */
+  certFile: string | null;
 }
 
 const LOOPBACK = new Set(["127.0.0.1", "::1", "localhost"]);
 
 /** Plain decimal digits only: Number() alone turns a blank into 0 and reads hex and exponent forms (" " is port 0, "0x50" is 80). */
 const wholeNumber = (text: string): number => (/^[0-9]{1,15}$/.test(text) ? Number(text) : Number.NaN);
+
+/** A function that is off unless it is set to 1. */
+function optIn(env: Record<string, string | undefined>, name: string): boolean {
+  const value = env[name] || "0";
+  if (value !== "0" && value !== "1") throw new Error(`${name} is 1 (on) or 0 (off)`);
+  return value === "1";
+}
 
 /** A secret of a header, or null when the setting is empty. */
 function token(env: Record<string, string | undefined>, name: string): string | null {
@@ -163,6 +179,12 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     securityHeaders: protection(env, "NEXUSWAVE_SECURITY_HEADERS"),
     hostCheck: protection(env, "NEXUSWAVE_HOST_CHECK"),
     eventsRecheck: protection(env, "NEXUSWAVE_EVENTS_RECHECK"),
+    pairing: optIn(env, "NEXUSWAVE_PAIRING"),
+    discovery: optIn(env, "NEXUSWAVE_DISCOVERY"),
+    discoveryPort: bounded(env, "NEXUSWAVE_DISCOVERY_PORT", 18545, 1, 65535),
+    publicPort: bounded(env, "NEXUSWAVE_PUBLIC_PORT", 18543, 1, 65535),
+    // systemd hands the unit a copy of the certificate of the HTTPS front.
+    certFile: env.NEXUSWAVE_CERT_FILE || (env.CREDENTIALS_DIRECTORY ? join(env.CREDENTIALS_DIRECTORY, "tls.crt") : null),
   };
 }
 
@@ -195,5 +217,8 @@ export function publicSettings(config: Config): Record<string, string | number |
     security_headers: config.securityHeaders,
     host_check: config.hostCheck,
     events_recheck: config.eventsRecheck,
+    discovery_port: config.discoveryPort,
+    public_port: config.publicPort,
+    certificate_file: config.certFile !== null,
   };
 }

@@ -4,7 +4,7 @@
 import { readFileSync } from "node:fs";
 import { mkdtemp } from "node:fs/promises";
 import { createServer } from "node:http";
-import { tmpdir } from "node:os";
+import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
 import { ReadGuard, trustProxy } from "./access";
 import { AuditLog } from "./accounts/audit";
@@ -19,7 +19,10 @@ import { checkedHost, loadConfig, publicSettings } from "./config";
 import { readEnvelope } from "./contracts";
 import { attachEvents } from "./events";
 import { EmissionLog } from "./emission/log";
+import { PairingControl } from "./pairing/control";
+import { DiscoveryResponder } from "./pairing/discovery";
 import { PowerSchedules } from "./power/routes";
+import packageInfo from "../package.json" with { type: "json" };
 import { SilenceLog } from "./emission/silence";
 import { RdsLive } from "./rds/live";
 import { HistoryControl } from "./history/settings";
@@ -62,6 +65,22 @@ const historyControl = new HistoryControl(history, folder, config.historyHours);
 await historyControl.restore();
 await history.load(Date.now());
 const alarms = new AlarmStore();
+// Pairing by QR and being found on the network: both off until somebody turns them on.
+const pairing = new PairingControl({
+  folder,
+  defaults: { pairing: config.pairing, discovery: config.discovery },
+  certFile: config.certFile,
+  discoveryPort: config.discoveryPort,
+  publicPort: config.publicPort,
+});
+await pairing.restore();
+const discovery = new DiscoveryResponder(config.discoveryPort, async () => ({
+  name: hostname().slice(0, 63),
+  port: config.publicPort,
+  version: packageInfo.version,
+  cert: (await pairing.fingerprint()) ?? "",
+}));
+pairing.watch((switches) => discovery.set(switches.discovery));
 if (folder !== null) alarms.restore(await folder.read("alarms.json"));
 // The audio automation exists only in the simulation; its schedule, override and history are kept with a data folder.
 const automation = config.simulateAutomation ? simulatedAutomation() : null;
@@ -228,6 +247,7 @@ const server = createServer(createApp(registry, config.ingestToken, () => broadc
   rdsLive,
   power,
   silence,
+  pairing,
 ));
 broadcast = attachEvents(server, state, config.eventsMaxClients, reads, { recheck: config.eventsRecheck, ownHost: checkedHost(config) });
 trustProxy(server, config.trustedProxy);

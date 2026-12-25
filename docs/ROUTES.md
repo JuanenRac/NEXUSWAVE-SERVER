@@ -13,6 +13,10 @@
 | GET | `/api/v1/emission` | anyone who reaches the server; bearer `NEXUSWAVE_READ_TOKEN` when it is set: the emission log ([AUTOMATION.md](AUTOMATION.md#emission-log)); `from_ms`, `to_ms`, `limit` (200) |
 | GET | `/api/v1/emission/settings` | as the other reads: whether the silences the nodes report are recorded |
 | PUT | `/api/v1/emission/settings` | administrator or technician: switch the recording of silences on or off |
+| GET | `/api/v1/pairing-settings` | administrator or technician: the switches of pairing and discovery and the certificate fingerprint ([PAIRING.md](PAIRING.md)) |
+| PUT | `/api/v1/pairing-settings` | administrator: `pairing` and `discovery`, one or both |
+| POST | `/api/v1/pairing/code` | administrator: a code of one use and five minutes for the QR (`origin` optional); `404` while pairing is off |
+| GET | `/api/v1/pairing/{code}` | no session: the address and the certificate fingerprint, once; 10 tries a minute |
 | POST | `/api/v1/messages` | bearer `NEXUSWAVE_INGEST_TOKEN`; after too many failed tokens an address gets `429` with `Retry-After` |
 | GET | `/api/v1/update` | administrator or technician; installed versions, what is staged, the job and the history; `{"enabled":false}` while updating is off |
 | POST | `/api/v1/update/check` | administrator or technician; downloads and verifies the newest GitHub release of `server` or `studio` and answers a plan; installs nothing |
