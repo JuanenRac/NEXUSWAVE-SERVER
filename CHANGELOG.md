@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.0.7] - Pairing by QR, discovery, traffic messages and emergency warnings
+
 - A server switch lets operators start an emergency alarm or test too (changed by an administrator, off at the factory), with the same confirmation and record. Not checked against receivers.
 - Traffic messages (TMC) and emergency warnings (EWS) of RDS, both off from the factory, each with its switch. The keys are checked before they are sent; an alarm or a test needs an administrator or a technician and a confirmation, is written to the emission log, holds the live texts and ends after 30 minutes unless `ews_max_min` says otherwise ([RDS_ALERTS.md](docs/RDS_ALERTS.md)). Tried with a simulated node only; not checked against any receiver.
 - Emission log: the silence a real node reports with the alarm of the catalogue, `level_silence`, is now recorded too; before only `silence`, `both_silent` and the chain meters were. Recording is on from the factory, with its switch. Not tried with a real node.
