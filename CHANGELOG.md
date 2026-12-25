@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- The simulated input levels move around -18 dBFS, a realistic programme level, instead of close to full scale.
+
 ## [0.0.7] - Pairing by QR, discovery, traffic messages and emergency warnings
 
 - A server switch lets operators start an emergency alarm or test too (changed by an administrator, off at the factory), with the same confirmation and record. Not checked against receivers.

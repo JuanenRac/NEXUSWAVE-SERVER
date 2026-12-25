@@ -45,10 +45,10 @@ const round = (value: number, decimals: number): number => Number(value.toFixed(
 const SIM_WINDOW_MS = 500;
 const channel = (rms: number, crest: number): ChannelLevel => ({ peak_dbfs: round(Math.min(0, rms + crest), 1), rms_dbfs: round(rms, 1) });
 
-/** Made up programme levels for the meters of the simulation, a pure function of time. */
+/** Made up programme levels for the meters of the simulation, around the alignment level of -18 dBFS; a pure function of time. */
 const simulatedInput = (seconds: number): NonNullable<ChainMeters["input"]> => ({
-  left: channel(-16 + 5 * Math.sin(seconds * 2.1) + 2 * Math.sin(seconds * 5.3), 9 + 2 * Math.sin(seconds * 3.7)),
-  right: channel(-17 + 5 * Math.sin(seconds * 2.4 + 1) + 2 * Math.sin(seconds * 4.7), 9 + 2 * Math.sin(seconds * 3.1)),
+  left: channel(-19 + 3 * Math.sin(seconds * 2.1) + 1.5 * Math.sin(seconds * 5.3), 9 + 2 * Math.sin(seconds * 3.7)),
+  right: channel(-19.5 + 3 * Math.sin(seconds * 2.4 + 1) + 1.5 * Math.sin(seconds * 4.7), 9 + 2 * Math.sin(seconds * 3.1)),
   silence: false,
   clipped_samples: 0,
 });
