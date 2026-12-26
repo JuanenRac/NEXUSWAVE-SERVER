@@ -31,6 +31,8 @@ import { History } from "./history/store";
 import { FailureLimiter, RequestLimiter } from "./limiter";
 import { AlarmStore, parseAlarm } from "./monitoring/alarms";
 import { CommandCenter, DEFAULT_TIMEOUT_MS, POWER_SET, RDS_APPLY } from "./monitoring/commands";
+import { NetworkPaths } from "./network/paths";
+import { NoticeChannels } from "./notices/channels";
 import { redundancyConfig } from "./redundancy/controller";
 import { noRedundancy, simulatedRedundancy, TICK_MS } from "./redundancy/source";
 import { NodeRegistry, parseNodes } from "./registry";
@@ -83,6 +85,11 @@ const discovery = new DiscoveryResponder(config.discoveryPort, async () => ({
 }));
 pairing.watch((switches) => discovery.set(switches.discovery));
 if (folder !== null) alarms.restore(await folder.read("alarms.json"));
+const network = new NetworkPaths(alarms, folder);
+await network.restore();
+// E-mail and Telegram of the reports: both off until an administrator sets them up.
+const notices = new NoticeChannels({ folder });
+await notices.restore();
 // The audio automation exists only in the simulation; its schedule, override and history are kept with a data folder.
 const automation = config.simulateAutomation ? simulatedAutomation() : null;
 if (folder !== null) automation?.restore(await folder.read("automation.json"));
@@ -257,6 +264,8 @@ const server = createServer(createApp(registry, config.ingestToken, () => broadc
   silence,
   pairing,
   rdsAlerts,
+  network,
+  notices,
 ));
 broadcast = attachEvents(server, state, config.eventsMaxClients, reads, { recheck: config.eventsRecheck, ownHost: checkedHost(config) });
 trustProxy(server, config.trustedProxy);
@@ -291,6 +300,7 @@ if (config.mqttUrl !== null) {
     if (!packet.retain) power.addMessage(message, Date.now());
     // A retained message is the past: it is not a reading of now.
     if (!packet.retain) history.addMessage(message, Date.now());
+    if (!packet.retain) network.addMessage(message, Date.now());
     broadcast();
   });
 }

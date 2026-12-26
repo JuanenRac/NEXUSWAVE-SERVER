@@ -29,6 +29,10 @@ import { FailureLimiter, RequestLimiter } from "./limiter";
 import { AlarmStore, parseAlarm } from "./monitoring/alarms";
 import { CommandCenter } from "./monitoring/commands";
 import { registerMonitoringRoutes } from "./monitoring/routes";
+import { NetworkPaths } from "./network/paths";
+import { registerNetworkRoutes } from "./network/routes";
+import { NoticeChannels } from "./notices/channels";
+import { registerNoticeRoutes } from "./notices/routes";
 import { registerRedundancyRoutes } from "./redundancy/routes";
 import { noRedundancy, type Redundancy } from "./redundancy/source";
 import type { NodeRegistry } from "./registry";
@@ -84,6 +88,10 @@ export function createApp(
   pairing: PairingControl = new PairingControl(),
   // Traffic messages and emergency warnings: both switched off when the entry point gives none.
   rdsAlerts: RdsAlerts = new RdsAlerts(monitoring.commands),
+  // The readings of the two network paths; in memory when the entry point gives none.
+  network: NetworkPaths = new NetworkPaths(monitoring.alarms),
+  // E-mail and Telegram: both off until an administrator sets them up.
+  notices: NoticeChannels = new NoticeChannels(),
 ): Express {
   const app = express();
   app.disable("x-powered-by");
@@ -163,6 +171,7 @@ export function createApp(
     monitoring.commands.reply(message, Date.now());
     power.addMessage(message, Date.now());
     history.addMessage(message, Date.now());
+    network.addMessage(message, Date.now());
     onChange();
     response.status(202).json({ accepted: message.msg_id });
   });
@@ -179,13 +188,15 @@ export function createApp(
     adminToken,
     registry,
     automation: automation.backup,
-    parts: [power.backup(), rdsLive.backup(), pairing.backup(), rdsAlerts.backup()],
+    parts: [power.backup(), rdsLive.backup(), pairing.backup(), rdsAlerts.backup(), network.backup()],
     onRestore: () => {
       onRestore();
       onChange();
     },
     limiter: admins,
   });
+  registerNetworkRoutes(app, { network, accounts, adminToken, readable, limiter: admins });
+  registerNoticeRoutes(app, { channels: notices, accounts, adminToken, ingest: authorize, limiter: admins });
   registerPairingRoutes(app, { pairing, accounts, adminToken, limiter: admins });
   registerSystemRoutes(app, system, accounts, adminToken, registry, admins);
   registerMonitoringRoutes(app, { ...monitoring, alerts: rdsAlerts, accounts, adminToken, readable, limiter: admins });

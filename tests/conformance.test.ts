@@ -176,6 +176,14 @@ test("every operation of the contract succeeds with an answer of the declared sh
   await call("PUT /api/v1/history-settings", { auth: ADMIN, body: { retention_hours: 12 } });
   assert.equal((await call("PUT /api/v1/history-settings", { auth: ADMIN, body: { retention_hours: 10_000 } })).status, 400);
   await call("GET /api/v1/history/{node_id}", { auth: READ, params: { node_id: "mpx-1" } });
+  const paths = { node_id: "mpx-1", metrics: { path_a_up: 1, path_b_up: 0, path_differential_ms: 2.5 }, simulated: true };
+  await call("POST /api/v1/messages", { auth: INGEST, body: message("mpx-1", "audio.mpx.status", paths, "4") });
+  assert.equal((await call("GET /api/v1/network", { auth: READ })).body.nodes[0].path_down, true);
+  assert.equal((await call("PUT /api/v1/network", { auth: ADMIN, body: { path_alarm: false } })).body.path_alarm, false);
+  await call("GET /api/v1/notices", { auth: ADMIN });
+  await call("PUT /api/v1/notices", { auth: ADMIN, body: { email: { host: "mail.example.org", password: "secret" } } });
+  assert.equal((await call("POST /api/v1/notices/test", { auth: ADMIN, body: { channel: "email" } })).body.result, "off");
+  await call("POST /api/v1/notices/report", { auth: INGEST, body: { subject: "Report", text: "Ready.", files: [{ name: "daily_2026-01-01.csv", data: "YSxiCg==" }] } });
   await call("GET /api/v1/pairing-settings", { auth: ADMIN });
   await call("PUT /api/v1/pairing-settings", { auth: ADMIN, body: { pairing: true } });
   const pairingCode = (await call("POST /api/v1/pairing/code", { auth: ADMIN, body: { origin: "https://radio.local:18543" } })).body.code as string;
@@ -367,7 +375,7 @@ test("a broken or too large body gets the declared answer on every operation tha
     if (operation.requestBody?.content["application/json"] === undefined) continue;
     const { call, close } = await start(state);
     try {
-      const auth = name === "POST /api/v1/messages" ? INGEST : admin;
+      const auth = operation.security?.some((requirement) => "ingestToken" in requirement) ? INGEST : admin;
       assert.equal((await call(name, { auth, raw: "{" })).status, 400, name);
       assert.equal((await call(name, { auth, raw: JSON.stringify({ filler: "x".repeat(1024 * 1024) }) })).status, 413, name);
     } finally {
