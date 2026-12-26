@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- `deploy/update.py` refuses a download folder that is a link, belongs to another user or that others may write in; `--allow-shared-work` (off by default) takes it anyway.
 - Emission log: an emergency warning or its test that an RDS node holds by itself (alarm `rds_emergency_warning`) is written among the `warnings` of `GET /api/v1/emission`, with the node as its author, and ends when the node clears the alarm. Tried with simulated messages only.
 
 ## [0.0.9] - Network and node alarms, notices by email and Telegram, and signed installer

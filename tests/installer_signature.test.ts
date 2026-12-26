@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createHash, generateKeyPairSync, sign } from "node:crypto";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -42,4 +42,24 @@ test("the installer is taken only with a signature that holds", { skip: python =
   assert.match(check("").stdout, /is not signed/);
   await writeFile(archive, "changed");
   assert.equal(check(await signature("deploy", "1.2.3")).status, 3);
+});
+
+test("downloads are not run from a folder that others may write in", { skip: python === undefined || process.platform === "win32" ? "needs python 3 and Unix owners" : false }, async (t) => {
+  const folder = await mkdtemp(join(tmpdir(), "nexuswave-work-"));
+  t.after(() => rm(folder, { recursive: true, force: true }));
+  const check = (work: string, shared = false) => spawnSync(python as string, ["-I", "-c", [
+    "import sys; from pathlib import Path; sys.path.insert(0, sys.argv[1]); import update",
+    "try: update.check_work_folder(Path(sys.argv[2]), sys.argv[3] == 'shared')",
+    "except update.Stop as error: print(error); sys.exit(3)",
+  ].join("\n"), deploy, work, shared ? "shared" : ""], { encoding: "utf8" }).status;
+
+  const own = join(folder, "own");
+  await mkdir(own);
+  await chmod(own, 0o755);
+  assert.equal(check(own), 0);
+  await symlink(own, join(folder, "link"));
+  assert.equal(check(join(folder, "link")), 3);
+  await chmod(own, 0o777);
+  assert.equal(check(own), 3);
+  assert.equal(check(own, true), 0);
 });

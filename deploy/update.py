@@ -41,6 +41,7 @@ import secrets
 import shutil
 import socket
 import ssl
+import stat
 import subprocess
 import sys
 import tarfile
@@ -103,6 +104,17 @@ def download(url: str, target: Path) -> None:
     part = target.with_name(target.name + ".part")
     part.write_bytes(fetch(url))
     part.replace(target)
+
+
+def check_work_folder(work: Path, shared: bool = False) -> None:
+    """What is downloaded here is run afterwards: a folder that somebody else owns or may write in is refused, or what
+    was checked could be swapped before it runs. shared takes it anyway."""
+    if shared or not hasattr(os, "getuid"):
+        return
+    found = os.lstat(work)
+    if not stat.S_ISDIR(found.st_mode) or found.st_uid != os.getuid() or found.st_mode & 0o022:
+        raise Stop(f"{work} is a link, belongs to another user or others may write in it: give another folder with --work "
+                   "(--allow-shared-work takes it anyway)")
 
 
 def get_release(work: Path, repository: str, names: list[str]) -> tuple[str, Path]:
@@ -552,6 +564,8 @@ def parser() -> argparse.ArgumentParser:
                       help="the web page of the monitoring service over HTTPS, port 18195 (off unless asked for)")
     page.add_argument("--no-monitoring-web", dest="page", action="store_false", help="turn it off")
     p.add_argument("--work", help="folder for the downloads")
+    p.add_argument("--allow-shared-work", action="store_true",
+                   help="use a download folder that another user owns or may write in (off unless asked for)")
     return p
 
 
@@ -566,6 +580,7 @@ def main(arguments: list[str] | None = None) -> int:
         # Not under /home or /root: the installer refuses a node program there.
         work = Path(options.work or ("/var/cache/nexuswave-install" if root else f"/var/tmp/nexuswave-install-{os.getuid()}"))
         work.mkdir(parents=True, exist_ok=True, mode=0o755)
+        check_work_folder(work, options.allow_shared_work)
         os.umask(0o022)
         server, installer = get_server(work)
         if options.rollback:
