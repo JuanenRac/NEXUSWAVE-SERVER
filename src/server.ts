@@ -44,6 +44,10 @@ import type { Health } from "./system/routes";
 import type { UpdateBackend } from "./maintenance/engine";
 import { HelperClient } from "./maintenance/service";
 import { simulatedEngine } from "./update/simulator";
+import { publicKeyFrom } from "./maintenance/package";
+import { simulatedSystem, type SystemBackend } from "./maintenance/system";
+import { sendThroughPanel } from "./nodeFirmware/panel";
+import { NodeFirmware, simulatedFirmware } from "./nodeFirmware/service";
 import { connectBroker } from "./mqttSecurity";
 
 const config = loadConfig(process.env);
@@ -184,9 +188,18 @@ const reads = new ReadGuard(
   config.requireLogin,
 );
 let updater: UpdateBackend | null = null;
-if (config.update === "helper") updater = new HelperClient(config.maintSocket);
+let systemPackages: SystemBackend | null = null;
+if (config.update === "helper") {
+  const helper = new HelperClient(config.maintSocket);
+  updater = helper;
+  systemPackages = helper;
+}
+if (config.update === "simulate") systemPackages = simulatedSystem();
+let nodeFirmware: NodeFirmware | null = null;
+if (config.nodeFirmware === "on") nodeFirmware = new NodeFirmware({ key: publicKeyFrom(config.nodeFirmwareKey ?? undefined), send: sendThroughPanel });
+if (config.nodeFirmware === "simulate") nodeFirmware = simulatedFirmware();
 if (config.update === "simulate") updater = (await simulatedEngine(await mkdtemp(join(tmpdir(), "nexuswave-update-")))).engine;
-const updates = { adminToken: config.adminToken, backend: updater, limiter: new FailureLimiter(config.authMaxFailures, config.authWindowMs) };
+const updates = { adminToken: config.adminToken, backend: updater, system: systemPackages, nodeFirmware, limiter: new FailureLimiter(config.authMaxFailures, config.authWindowMs) };
 // The service manager starts the server again when it ends with an error code, so a restart is only that.
 const RESTART_EXIT = 75;
 const restart = (): void => {

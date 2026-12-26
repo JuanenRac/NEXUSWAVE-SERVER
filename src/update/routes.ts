@@ -8,6 +8,8 @@ import { Sessions } from "../accounts/sessions";
 import { FailureLimiter } from "../limiter";
 import type { Reply, UpdateBackend } from "../maintenance/engine";
 import { SIGNATURE_HEADER } from "../maintenance/service";
+import type { SystemBackend } from "../maintenance/system";
+import type { NodeFirmware } from "../nodeFirmware/service";
 
 export const APPLY_MIN_INTERVAL_MS = 5 * 60_000;
 
@@ -16,6 +18,10 @@ export interface UpdateOptions {
   adminToken: string | null;
   /** Null: updating is switched off. */
   backend: UpdateBackend | null;
+  /** The packages of the operating system; null or absent: not offered. */
+  system?: SystemBackend | null;
+  /** New firmware for the nodes; null or absent: switched off. */
+  nodeFirmware?: NodeFirmware | null;
   limiter?: FailureLimiter;
   now?: () => number;
   accounts?: Accounts;
@@ -65,4 +71,15 @@ export function registerUpdateRoutes(app: Express, options: UpdateOptions = { ad
     return reply;
   }));
   app.post("/api/v1/update/rollback", admin, small, action("rollback", (target, request) => target.rollback(body(request).component, body(request).confirm)));
+
+  // The packages of Debian go through the same helper, which has its own switch for them.
+  const system = backend === null ? null : (options.system ?? null);
+  const packages = (what: string, work: (system: SystemBackend, request: Request) => Promise<Reply>) =>
+    action(`system ${what}`, async (_backend, request) =>
+      system === null ? { status: 403, body: { error: "system_off" } } : work(system, request));
+  app.get("/api/v1/update/system", looks, async (_request, response) => {
+    send(response, system === null ? { status: 200, body: { enabled: false } } : await system.systemStatus());
+  });
+  app.post("/api/v1/update/system/check", looks, small, packages("check", (target) => target.systemCheck()));
+  app.post("/api/v1/update/system/upgrade", admin, small, packages("upgrade", (target, request) => target.systemUpgrade(body(request).digest, body(request).confirm)));
 }

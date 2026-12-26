@@ -41,6 +41,7 @@ import type { NodeRegistry } from "./registry";
 import { Logbook } from "./system/logbook";
 import { registerSystemRoutes, type SystemOptions } from "./system/routes";
 import { registerUpdateRoutes, type UpdateOptions } from "./update/routes";
+import { registerNodeFirmwareRoutes } from "./nodeFirmware/routes";
 import packageInfo from "../package.json" with { type: "json" };
 
 /** Without the facts of a running server: nothing to report but the machine, and no restart. */
@@ -197,6 +198,7 @@ export function createApp(
   rdsAlerts.onEnd = (nodeId) => rdsLive.resend(nodeId);
   rdsAlerts.onSwitch = () => rdsLive.resend();
   registerUpdateRoutes(app, { adminToken: null, backend: null, ...updates, accounts, limiter: admins });
+  registerNodeFirmwareRoutes(app, { firmware: updates?.nodeFirmware ?? null, accounts, adminToken, limiter: admins });
   registerAccountRoutes(app, {
     accounts,
     adminToken,

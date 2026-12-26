@@ -13,6 +13,10 @@ export interface Config {
   adminToken: string | null;
   /** How updates are done: not at all, by the maintenance helper, or by the simulator. */
   update: "off" | "helper" | "simulate";
+  /** New firmware for the nodes: not at all, sent to their web panels, or to nodes that do not exist. */
+  nodeFirmware: "off" | "on" | "simulate";
+  /** The key node images are signed with, 64 hexadecimal digits. */
+  nodeFirmwareKey: string | null;
   maintSocket: string;
   mqttUrl: string | null;
   /** User, password and authority of the broker. */
@@ -151,6 +155,8 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     adminToken,
     update: env.NEXUSWAVE_UPDATE_SIMULATE === "1" ? "simulate" : env.NEXUSWAVE_UPDATE === "1" ? "helper" : "off",
     maintSocket: env.NEXUSWAVE_MAINT_SOCKET || "/run/nexuswave-maintenance/helper.sock",
+    nodeFirmware: env.NEXUSWAVE_NODE_FIRMWARE_SIMULATE === "1" ? "simulate" : optIn(env, "NEXUSWAVE_NODE_FIRMWARE") ? "on" : "off",
+    nodeFirmwareKey: env.NEXUSWAVE_NODE_FIRMWARE_PUBLIC_KEY || null,
     mqttUrl: env.NEXUSWAVE_MQTT_URL || null,
     mqttSecurity: mqttSecurityFrom(env),
     simulateChain: env.NEXUSWAVE_SIMULATE_CHAIN === "1",
@@ -203,6 +209,7 @@ export function publicSettings(config: Config): Record<string, string | number |
     simulate_chain: config.simulateChain,
     simulate_automation: config.simulateAutomation,
     updates: config.update,
+    node_firmware: config.nodeFirmware,
     restart: config.restart,
     events_max_clients: config.eventsMaxClients,
     chain_stale_ms: config.chainStaleMs,

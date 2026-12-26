@@ -6,6 +6,7 @@
 import { createServer, request, type IncomingMessage, type Server } from "node:http";
 import { Readable } from "node:stream";
 import type { Reply, UpdateBackend } from "./engine";
+import type { SystemBackend } from "./system";
 
 export const SIGNATURE_HEADER = "x-nexuswave-signature";
 
@@ -23,7 +24,7 @@ async function readBody(incoming: IncomingMessage, limit: number): Promise<Recor
   }
 }
 
-export function helperServer(engine: UpdateBackend): Server {
+export function helperServer(engine: UpdateBackend, system?: SystemBackend): Server {
   return createServer((incoming, outgoing) => {
     const url = new URL(incoming.url ?? "/", "http://helper");
     const answer = (reply: Reply): void => {
@@ -37,7 +38,10 @@ export function helperServer(engine: UpdateBackend): Server {
         const signature = Buffer.from(String(incoming.headers[SIGNATURE_HEADER] ?? ""), "base64").toString("utf8");
         return engine.upload(url.searchParams.get("component"), signature, incoming);
       }
+      if (route === "GET /system" && system !== undefined) return system.systemStatus();
       const body = await readBody(incoming, 4096);
+      if (route === "POST /system/check" && system !== undefined) return system.systemCheck();
+      if (route === "POST /system/upgrade" && system !== undefined) return system.systemUpgrade(body.digest, body.confirm);
       if (route === "POST /check") return engine.check(body.component);
       if (route === "POST /apply") return engine.apply(body.plan, body.confirm);
       if (route === "POST /rollback") return engine.rollback(body.component, body.confirm);
@@ -52,7 +56,7 @@ export function helperServer(engine: UpdateBackend): Server {
 
 const UNAVAILABLE: Reply = { status: 503, body: { error: "helper_unavailable" } };
 
-export class HelperClient implements UpdateBackend {
+export class HelperClient implements UpdateBackend, SystemBackend {
   constructor(private readonly socketPath: string) {}
 
   private call(method: string, path: string, headers: Record<string, string> = {}, body: Readable | string = ""): Promise<Reply> {
@@ -84,6 +88,20 @@ export class HelperClient implements UpdateBackend {
 
   status(): Promise<Reply> {
     return this.call("GET", "/status");
+  }
+
+  /** A helper older than these routes answers that it does not know them: the same as switched off. */
+  async systemStatus(): Promise<Reply> {
+    const reply = await this.call("GET", "/system");
+    return reply.status === 404 ? { status: 200, body: { enabled: false } } : reply;
+  }
+
+  systemCheck(): Promise<Reply> {
+    return this.json("/system/check", {});
+  }
+
+  systemUpgrade(digest: unknown, confirm: unknown): Promise<Reply> {
+    return this.json("/system/upgrade", { digest, confirm });
   }
 
   check(component: unknown): Promise<Reply> {

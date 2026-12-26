@@ -31,6 +31,8 @@ import { PairingControl } from "../src/pairing/control";
 import { DataDir } from "../src/storage";
 import { Logbook } from "../src/system/logbook";
 import { simulatedEngine } from "../src/update/simulator";
+import { simulatedSystem } from "../src/maintenance/system";
+import { simulatedFirmware } from "../src/nodeFirmware/service";
 import { problems, type Schema } from "./contract_check";
 
 interface Operation {
@@ -89,7 +91,7 @@ async function world(t: { after: (work: () => Promise<void>) => void }) {
     settings: publicSettings(loadConfig({})),
     restart: () => {},
   };
-  return { accounts, engine, release, registry, alarms, commands, system, redundancy: simulatedRedundancy(), automation: simulatedAutomation(),
+  return { accounts, engine, release, system_packages: simulatedSystem(), firmware: simulatedFirmware(), registry, alarms, commands, system, redundancy: simulatedRedundancy(), automation: simulatedAutomation(),
     pairing: new PairingControl({ folder: data, defaults: { pairing: true, discovery: false } }) };
 }
 
@@ -102,7 +104,7 @@ async function start(state: World | null, succeeded = new Set<string>(), request
     ? createApp(new NodeRegistry(), null, undefined, undefined, undefined, reads, undefined, undefined, undefined, undefined, undefined, requests)
     : createApp(
         state.registry, INGEST, undefined, simulatedChainFrom(0), new FailureLimiter(), reads,
-        { adminToken: ADMIN, backend: state.engine, limiter: new FailureLimiter() }, state.accounts, undefined, state.system,
+        { adminToken: ADMIN, backend: state.engine, system: state.system_packages, nodeFirmware: state.firmware, limiter: new FailureLimiter() }, state.accounts, undefined, state.system,
         { alarms: state.alarms, commands: state.commands }, requests, state.redundancy, undefined,
         { engine: state.automation, save: () => {} },
         undefined, undefined, undefined, undefined, undefined, undefined, state.pairing,
@@ -319,6 +321,27 @@ test("every operation of the contract succeeds with an answer of the declared sh
   await call("POST /api/v1/update/rollback", { auth: ADMIN, body: { component: "studio", confirm: "studio" } });
   await state.engine.finished;
   assert.equal((await call("GET /api/v1/update", { auth: ADMIN })).body.history.length, 2);
+
+  await call("GET /api/v1/update/system", { auth: ADMIN });
+  await call("POST /api/v1/update/system/check", { auth: ADMIN });
+  await state.system_packages.finished;
+  const listed = (await call("GET /api/v1/update/system", { auth: ADMIN })).body.report;
+  assert.equal(listed.packages.length, 1);
+  await call("POST /api/v1/update/system/upgrade", { auth: ADMIN, body: { digest: listed.digest, confirm: "system" } });
+  await state.system_packages.finished;
+  assert.equal((await call("GET /api/v1/update/system", { auth: ADMIN })).body.report.state, "done");
+
+  const image = Buffer.from("simulated node image");
+  const toNode = { node_id: "rds-1", confirm: "rds-1", host: "192.168.1.50", fingerprint: "0".repeat(64), password: "a panel password" };
+  const staged = (await call("GET /api/v1/node-firmware", { auth: ADMIN })).body.plan;
+  await call("POST /api/v1/node-firmware/send", { auth: ADMIN, body: { plan: staged.id, ...toNode } });
+  await state.firmware.finished;
+  assert.equal((await call("GET /api/v1/node-firmware", { auth: ADMIN })).body.job.state, "done");
+  // The simulator signs with a key of its own, so the upload is tried with the signature it made.
+  await call("POST /api/v1/node-firmware/image", {
+    auth: ADMIN, raw: new Uint8Array(image), type: "application/octet-stream",
+    headers: { [SIGNATURE_HEADER]: Buffer.from(state.firmware.stagedSignature()!).toString("base64") },
+  });
 
   assert.deepEqual(operations.map((item) => item.name).filter((name) => !succeeded.has(name)), []);
 });
