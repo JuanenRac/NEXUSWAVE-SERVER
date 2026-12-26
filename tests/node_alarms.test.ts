@@ -26,8 +26,8 @@ test("a warning the node holds by itself keeps the composed settings from ending
   alarms.apply(warning(true), NOW);
   assert.equal(alerts.isOn("rds-1", NOW), true);
   // Settings that say nothing about the warning would end it; ending it on purpose is still possible.
-  assert.deepEqual(alerts.check("rds-1", "ps = NEXUS\n", "admin", false), { status: 409, error: "warning_on" });
-  assert.equal("status" in alerts.check("rds-1", "ews_alarm = off\n", "operator", false), false);
+  assert.deepEqual(alerts.check("rds-1", "ps=NEXUS\n", "admin", false), { status: 409, error: "warning_on" });
+  assert.equal("status" in alerts.check("rds-1", "ews_alarm=off\n", "operator", false), false);
   assert.equal(alerts.isOn("rds-1", NOW + HELD_FRESH_MS + 1), false, "a node that went silent holds nothing");
   alarms.apply(warning(false), NOW);
   assert.equal(alerts.isOn("rds-1", NOW), false);
