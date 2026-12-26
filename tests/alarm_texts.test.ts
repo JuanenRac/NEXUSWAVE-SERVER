@@ -11,6 +11,7 @@ import { test } from "node:test";
 import { createApp } from "../src/app";
 import type { Envelope } from "../src/contracts";
 import { AlarmStore } from "../src/monitoring/alarms";
+import { CommandCenter } from "../src/monitoring/commands";
 import { AlarmSettingsStore } from "../src/monitoring/settings";
 import { SimulatedNodes } from "../src/monitoring/simulated";
 import { CODE_TEXTS, LANGUAGES, splitSimulated, translateMessage } from "../src/monitoring/texts";
@@ -62,7 +63,7 @@ test("the language is asked for or set for the station; from the factory the mes
   const settings = new AlarmSettingsStore(data);
   const alarms = new AlarmStore();
   const app = createApp(new NodeRegistry(), "ingest-token", undefined, undefined, undefined, undefined, { adminToken: "admin-token", backend: null },
-    undefined, undefined, undefined, { alarms, commands: undefined as never }, undefined, undefined, undefined, undefined,
+    undefined, undefined, undefined, { alarms, commands: new CommandCenter(() => false) }, undefined, undefined, undefined, undefined,
     undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, settings);
   const server = app.listen(0, "127.0.0.1");
   await once(server, "listening");
