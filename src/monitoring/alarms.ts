@@ -109,6 +109,10 @@ export class AlarmStore {
     return { ...state };
   }
 
+  has(node_id: string, code: string): boolean {
+    return this.active.has(keyOf(node_id, code));
+  }
+
   /** Active alarms, the worst and then the newest first; the history, newest first. */
   list(): { active: AlarmState[]; history: HistoryEntry[] } {
     const rank = (state: AlarmState): number => SEVERITIES.indexOf(state.severity);

@@ -29,6 +29,8 @@ import { FailureLimiter, RequestLimiter } from "./limiter";
 import { AlarmStore, parseAlarm } from "./monitoring/alarms";
 import { CommandCenter } from "./monitoring/commands";
 import { registerMonitoringRoutes } from "./monitoring/routes";
+import { AlarmSettingsStore } from "./monitoring/settings";
+import { SimulatedNodes } from "./monitoring/simulated";
 import { NetworkPaths } from "./network/paths";
 import { registerNetworkRoutes } from "./network/routes";
 import { NoticeChannels } from "./notices/channels";
@@ -92,6 +94,9 @@ export function createApp(
   network: NetworkPaths = new NetworkPaths(monitoring.alarms),
   // E-mail and Telegram: both off until an administrator sets them up.
   notices: NoticeChannels = new NoticeChannels(),
+  // The language of the alarm messages (none from the factory) and which nodes report simulated readings.
+  alarmSettings: AlarmSettingsStore = new AlarmSettingsStore(),
+  simulatedNodes: SimulatedNodes = new SimulatedNodes(),
 ): Express {
   const app = express();
   app.disable("x-powered-by");
@@ -164,9 +169,11 @@ export function createApp(
       response.status(400).json({ error: "rejected" });
       return;
     }
+    simulatedNodes.note(message);
     if (alarm !== null) {
-      monitoring.alarms.apply(alarm, Date.now());
-      silence.alarm(alarm, Date.now());
+      const marked = simulatedNodes.mark(alarm);
+      monitoring.alarms.apply(marked, Date.now());
+      silence.alarm(marked, Date.now());
     }
     monitoring.commands.reply(message, Date.now());
     power.addMessage(message, Date.now());
@@ -178,7 +185,8 @@ export function createApp(
   const adminToken = updates?.adminToken ?? null;
   // One count of wrong administration credentials for all these routes, with the settings of the server.
   const admins = updates?.limiter ?? new FailureLimiter();
-  rdsAlerts.simulated = (nodeId) => chain(Date.now()).nodes.some((node) => node.node_id === nodeId && node.simulated === true);
+  rdsAlerts.simulated = (nodeId) =>
+    simulatedNodes.has(nodeId) || chain(Date.now()).nodes.some((node) => node.node_id === nodeId && node.simulated === true);
   // The live texts waited while the warning was on: they are composed and sent again.
   rdsAlerts.onEnd = (nodeId) => rdsLive.resend(nodeId);
   rdsAlerts.onSwitch = () => rdsLive.resend();
@@ -188,7 +196,7 @@ export function createApp(
     adminToken,
     registry,
     automation: automation.backup,
-    parts: [power.backup(), rdsLive.backup(), pairing.backup(), rdsAlerts.backup(), network.backup()],
+    parts: [power.backup(), rdsLive.backup(), pairing.backup(), rdsAlerts.backup(), network.backup(), alarmSettings.backup()],
     onRestore: () => {
       onRestore();
       onChange();
@@ -199,7 +207,7 @@ export function createApp(
   registerNoticeRoutes(app, { channels: notices, accounts, adminToken, ingest: authorize, limiter: admins });
   registerPairingRoutes(app, { pairing, accounts, adminToken, limiter: admins });
   registerSystemRoutes(app, system, accounts, adminToken, registry, admins);
-  registerMonitoringRoutes(app, { ...monitoring, alerts: rdsAlerts, accounts, adminToken, readable, limiter: admins });
+  registerMonitoringRoutes(app, { ...monitoring, alerts: rdsAlerts, settings: alarmSettings, accounts, adminToken, readable, limiter: admins });
   registerHistoryRoutes(app, { history, control: historyControl, accounts, adminToken, readable, limiter: admins });
   registerEmissionRoutes(app, { log: emission, silence, alerts: rdsAlerts, automation: automation.engine, readable, accounts, adminToken, limiter: admins });
   registerRdsRoutes(app, { live: rdsLive, accounts, adminToken, limiter: admins });

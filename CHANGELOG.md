@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- The alarms `rds_emergency_warning`, `audio_stream_lost`, `audio_path_a_down` and `audio_path_b_down` of the nodes have a title, an action and their message in the eight languages: `GET /api/v1/alarms?lang=es` (or `en`, `de`, `fr`, `it`, `ja`, `zh`, `pt`) answers them.
+- A screen that does not ask for a language can get the messages in the one of the station: `GET` and `PUT /api/v1/alarm-settings` (administrator or technician). None from the factory: the messages are as the nodes wrote them. It is kept and goes in the backup.
+- An alarm of simulated readings ends with `[simulated]` however its node wrote it (`Simulated:` in front, or only its telemetry or capabilities saying it), and its silence is logged as simulated.
 - The names of days and months of the live RDS, and the decimal mark of the frequency, can be in any of 26 station languages, the main European ones included; Polish L with a stroke is written as L instead of being left out.
 - The message of the alarm `network_path_down` of simulated readings ends with `[simulated]`, the same mark the monitoring service writes, so every screen says it in its own language.
 - The network readings of the nodes (`sync_error_us`, the two paths, their missed packets and their difference) are answered at `GET /api/v1/network`, and one path down raises the alarm `network_path_down`; the warning has its switch ([NETWORK_AND_NOTICES.md](docs/NETWORK_AND_NOTICES.md)). Not tried with two real networks.
