@@ -6,6 +6,11 @@ import type { Envelope } from "../contracts";
 export const SEVERITIES = ["info", "warning", "critical"] as const;
 export type Severity = (typeof SEVERITIES)[number];
 
+/** The alarm of an RDS node that holds an emergency warning or its test, however it was started. */
+export const EMERGENCY_WARNING_CODE = "rds_emergency_warning";
+/** A node silent for longer than this holds nothing with an alarm it raised. */
+export const HELD_FRESH_MS = 180_000;
+
 export const MAX_ACTIVE_ALARMS = 1024;
 export const MAX_HISTORY = 500;
 const NODE_ID = /^[a-z0-9][a-z0-9-]{0,62}$/;
@@ -107,6 +112,18 @@ export class AlarmStore {
       this.note(state, "acknowledged", nowMs, actor);
     }
     return { ...state };
+  }
+
+  /**
+   * Whether a critical alarm of a node is a fault that stops its transmitter. An emergency warning on air is critical for
+   * the people reading the alarms, and is no reason to take the power off.
+   */
+  criticalFault(node_id: string): boolean {
+    return [...this.active.values()].some((state) => state.node_id === node_id && state.severity === "critical" && state.code !== EMERGENCY_WARNING_CODE);
+  }
+
+  has(node_id: string, code: string): boolean {
+    return this.active.has(keyOf(node_id, code));
   }
 
   /** Active alarms, the worst and then the newest first; the history, newest first. */

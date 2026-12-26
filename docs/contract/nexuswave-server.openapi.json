@@ -3319,6 +3319,27 @@
           "technician",
           "operator",
           "observer"
+        ],
+        "parameters": [
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "en",
+                "es",
+                "de",
+                "fr",
+                "it",
+                "ja",
+                "zh",
+                "pt"
+              ]
+            },
+            "description": "Answers the messages the server knows in this language, with `title` and `action` of the codes it has words for. Any other value is as no value."
+          }
         ]
       }
     },
@@ -3452,6 +3473,172 @@
           "technician",
           "operator"
         ]
+      }
+    },
+    "/api/v1/alarm-settings": {
+      "get": {
+        "summary": "The language of the alarm messages for clients that ask for none",
+        "security": [
+          {},
+          {
+            "readToken": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "x-nexuswave-roles": [
+          "admin",
+          "technician",
+          "operator",
+          "observer"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlarmSettings"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "A read token is configured and it is missing or wrong (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many wrong read tokens from this address (`too_many_attempts`); `Retry-After` gives the seconds to wait; or over the request limit of the server (`rate_limited`)",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "description": "Open by default; needs the bearer read token, or a session, when the server is set to ask for it."
+      },
+      "put": {
+        "summary": "Set the language of the alarm messages (administrator or technician)",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "adminToken": []
+          }
+        ],
+        "x-nexuswave-roles": [
+          "admin",
+          "technician"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlarmSettings"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not what is asked (`rejected`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The account has not the role (`forbidden`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body is too large (`payload_too_large`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many wrong attempts from this address (`too_many_attempts`); or over the request limit of the server (`rate_limited`); `Retry-After` gives the seconds to wait",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Neither an administrator token nor account exists (`admin_disabled`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AlarmSettings"
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/nodes/{node_id}/commands": {
@@ -7504,6 +7691,14 @@
           "updated_ms": {
             "type": "integer",
             "minimum": 0
+          },
+          "title": {
+            "type": "string",
+            "description": "With `lang` in the request: the title of a code the server has words for. A client keeps its own catalogue for the others."
+          },
+          "action": {
+            "type": "string",
+            "description": "With `lang` in the request: what to do about it, given with `title`."
           }
         }
       },
@@ -7548,6 +7743,10 @@
           },
           "actor": {
             "type": "string"
+          },
+          "title": {
+            "type": "string",
+            "description": "With `lang` in the request: the title of a code the server has words for."
           }
         }
       },
@@ -11409,6 +11608,33 @@
               "refused",
               "timeout"
             ]
+          }
+        }
+      },
+      "AlarmSettings": {
+        "type": "object",
+        "required": [
+          "message_language"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "message_language": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "en",
+              "es",
+              "de",
+              "fr",
+              "it",
+              "ja",
+              "zh",
+              "pt",
+              null
+            ],
+            "description": "The language of the alarm messages for a client that asks for none; null, as from the factory, leaves them as the nodes wrote them."
           }
         }
       }

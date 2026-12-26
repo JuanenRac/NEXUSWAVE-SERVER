@@ -44,6 +44,7 @@ import ssl
 import subprocess
 import sys
 import tarfile
+import tempfile
 import time
 import urllib.error
 import urllib.request
@@ -52,6 +53,8 @@ from pathlib import Path
 OWNER = "JuanenRac"
 # The public key of the signed NEXUSWAVE releases.
 PUBLIC_KEY = "a777a12723994e0d2f83a29465e18007fc63d88770dbc5220d1c3d52654f7da6"
+# Archives of the installer published before they were signed, by their SHA-256: nothing else is taken unsigned.
+UNSIGNED_INSTALLERS = {"d7742eab27fe4905445922376c26a6577d2bc3f61c7215d6e105cf1e9971aa30"}  # 0.0.8
 NODE_BASE = "https://nodejs.org/dist/latest-v22.x"
 PREFIX = Path("/opt/nexuswave")
 UNITS = Path("/etc/systemd/system")
@@ -120,6 +123,41 @@ def package_names(component: str) -> list[str]:
     return [name, name + ".sig.json", "SHA256SUMS"]
 
 
+def signature_holds(message: bytes, signature: bytes, public_key: str) -> bool:
+    """Ed25519 with openssl, which the installer needs anyway; the key is the 32 bytes in hexadecimal."""
+    with tempfile.TemporaryDirectory() as folder:
+        key, text, sig = (Path(folder) / name for name in ("key.der", "message", "signature"))
+        key.write_bytes(bytes.fromhex("302a300506032b6570032100" + public_key))
+        text.write_bytes(message)
+        sig.write_bytes(signature)
+        command = ["openssl", "pkeyutl", "-verify", "-pubin", "-inkey", str(key), "-keyform", "DER", "-rawin",
+                   "-in", str(text), "-sigfile", str(sig)]
+        try:
+            return subprocess.run(command, capture_output=True, check=False).returncode == 0
+        except OSError as error:
+            raise Stop(f"openssl is needed to check the signature of the installer: {error}") from error
+
+
+def check_installer(archive: Path, signature: Path | None, version: str, public_key: str = PUBLIC_KEY) -> None:
+    """The installer runs as root: its archive is taken only with the signature of the releases."""
+    digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+    if signature is None:
+        if digest in UNSIGNED_INSTALLERS:
+            say(f"{archive.name} was published before installers were signed; it is the known one")
+            return
+        raise Stop(f"{archive.name} is not signed: it is not run")
+    try:
+        data = json.loads(signature.read_text(encoding="utf-8"))
+        given = (data["component"], data["version"], data["sha256"])
+        value = bytes.fromhex(data["signature"])
+    except (ValueError, KeyError, TypeError) as error:
+        raise Stop(f"{signature.name} is not a signature file") from error
+    message = f"nexuswave-pkg/1|deploy|{version}|{digest}".encode("ascii")
+    if given != ("deploy", version, digest) or not signature_holds(message, value, public_key):
+        raise Stop(f"the signature of {archive.name} does not hold: it is not run")
+    say(f"{archive.name} is signed with the key of the releases")
+
+
 def get_server(work: Path) -> tuple[Path, Path]:
     """(the server package, the installer of the same release)."""
     version, folder = get_release(work, "NEXUSWAVE-SERVER", package_names("server") + ["nexuswave-deploy-{version}.tgz"])
@@ -127,6 +165,13 @@ def get_server(work: Path) -> tuple[Path, Path]:
     sums = (folder / "SHA256SUMS").read_text(encoding="ascii")
     if f"{hashlib.sha256(archive.read_bytes()).hexdigest()}  {archive.name}" not in sums.splitlines():
         raise Stop(f"{archive.name} does not match SHA256SUMS")
+    signed = f"{archive.name}.sig.json"
+    _, assets = latest("NEXUSWAVE-SERVER")
+    signature = None
+    if signed in assets:
+        signature = folder / signed
+        download(assets[signed], signature)
+    check_installer(archive, signature, version)
     installer = folder / "installer"
     shutil.rmtree(installer, ignore_errors=True)
     with tarfile.open(archive) as tar:

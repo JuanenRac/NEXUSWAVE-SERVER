@@ -13,6 +13,17 @@ Payload (`alarm` of NEXUSWAVE-CORE): `code`, `severity` (`info`, `warning`, `cri
 
 `GET /api/v1/alarms` answers `active` (worst first) and `history` (newest first).
 
+## Language of the messages
+
+`GET /api/v1/alarms?lang=es` (`en`, `es`, `de`, `fr`, `it`, `ja`, `zh` or `pt`) answers the message of each active alarm in that language when it is one of the sentences the server knows, with `title` and `action` of the codes it has words for (`rds_emergency_warning`, `audio_stream_lost`, `audio_path_a_down`, `audio_path_b_down`); the entries of the history of those codes get their `title` too. Any other message is answered as it was written. A screen that asks for no language gets the one of the station, set with `PUT /api/v1/alarm-settings` (`message_language`); none from the factory.
+
+A message of simulated readings ends with `[simulated]`, also when the node wrote `Simulated:` in front or only its readings say it.
+
+## What the server does about some alarms
+
+- `rds_emergency_warning`: while it is active and the node was heard in the last 3 minutes, the live texts of that node wait and settings that do not say `ews_alarm` are answered `warning_on`. It does not stop the transmitter of the node, as a critical fault does.
+- `audio_path_a_down`, `audio_path_b_down`: the server does not add its own `network_path_down` for that path.
+
 ## Orders to nodes
 
 `POST /api/v1/nodes/{node_id}/commands` with `name`, and optionally `arguments`, `timeout_ms` (1000 to 600000, default 30000) and `confirm`. The only names this route takes are `identify`, `restart`, `transmitter.start` and `transmitter.stop`. The server never sends an order on its own, and `transmitter.start`, which switches RF on, is refused without `confirm: true`.

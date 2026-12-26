@@ -4,12 +4,19 @@
 import { execFile } from "node:child_process";
 import { chmod, rm } from "node:fs/promises";
 import { promisify } from "node:util";
+import { join } from "node:path";
 import { Engine } from "./engine";
+import { SELF_TEST_MARK, updateHelper } from "./selfUpdate";
 import { publicKeyFrom, type Component } from "./package";
 import { helperServer } from "./service";
 
 const run = promisify(execFile);
 const env = process.env;
+// Asked by the running helper before this file replaces it: everything it needs has loaded if this line is reached.
+if (process.argv.includes("--self-test")) {
+  console.log(SELF_TEST_MARK);
+  process.exit(0);
+}
 const socket = env.NEXUSWAVE_MAINT_SOCKET || "/run/nexuswave-maintenance/helper.sock";
 const port = Number(env.NEXUSWAVE_PORT || "18190");
 const healthUrl = env.NEXUSWAVE_MAINT_HEALTH_URL || `http://127.0.0.1:${port}/healthz`;
@@ -38,8 +45,23 @@ async function healthy(component: Component): Promise<boolean> {
   return false;
 }
 
+/** How long the old helper stays after replacing itself, so that the end of the job can still be read. */
+const RESTART_AFTER_MS = 30_000;
+const root = env.NEXUSWAVE_MAINT_ROOT || "/opt/nexuswave";
+
+async function replaceHelper(folder: string): Promise<void> {
+  if (env.NEXUSWAVE_MAINT_SELF_UPDATE !== "1") return;
+  const result = await updateHelper(join(folder, "dist", "maintenance.mjs"), {
+    installed: join(root, "maintenance", "maintenance.mjs"),
+    trial: async (file) => (await run(process.execPath, [file, "--self-test"], { timeout: 30_000 })).stdout,
+  });
+  console.log(`maintenance helper self-update: ${result}`);
+  // The service starts it again, now the new file, when it ends with an error code.
+  if (result === "replaced") setTimeout(() => process.exit(75), RESTART_AFTER_MS);
+}
+
 const engine = new Engine({
-  root: env.NEXUSWAVE_MAINT_ROOT || "/opt/nexuswave",
+  root,
   key: publicKeyFrom(env.NEXUSWAVE_UPDATE_PUBLIC_KEY),
   sources: { github: env.NEXUSWAVE_MAINT_GITHUB === "1", package: env.NEXUSWAVE_MAINT_PACKAGE === "1" },
   owner: env.NEXUSWAVE_MAINT_REPO_OWNER || "JuanenRac",
@@ -47,6 +69,7 @@ const engine = new Engine({
     if (component === "server") await run("systemctl", ["restart", UNIT], { timeout: 90_000 });
   },
   healthy,
+  serverChanged: replaceHelper,
   installDependencies: async (folder) => {
     await run("npm", ["ci", "--omit=dev", "--ignore-scripts", "--no-audit", "--no-fund"], { cwd: folder, timeout: 600_000 });
   },

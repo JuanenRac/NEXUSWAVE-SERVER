@@ -496,7 +496,7 @@ admin_token="$(secret)"
 write_once "$prefix/etc/server.env" 0640 NEXUSWAVE_HOST=127.0.0.1 "NEXUSWAVE_PORT=$api_port" "NEXUSWAVE_READ_TOKEN=$read_token" "NEXUSWAVE_ADMIN_TOKEN=$admin_token" NEXUSWAVE_UPDATE= NEXUSWAVE_RESTART= \
   NEXUSWAVE_REQUIRE_LOGIN=1 NEXUSWAVE_TRUSTED_PROXY=127.0.0.2 \
   NEXUSWAVE_MQTT_URL= NEXUSWAVE_MQTT_USERNAME= NEXUSWAVE_MQTT_PASSWORD_FILE= NEXUSWAVE_MQTT_CA_FILE= NEXUSWAVE_MQTT_ALLOW_PLAINTEXT=
-write_once "$prefix/etc/maintenance.env" 0600 "NEXUSWAVE_PORT=$api_port" NEXUSWAVE_MAINT_GITHUB= NEXUSWAVE_MAINT_PACKAGE= "NEXUSWAVE_UPDATE_PUBLIC_KEY=$trusted_key"
+write_once "$prefix/etc/maintenance.env" 0600 "NEXUSWAVE_PORT=$api_port" NEXUSWAVE_MAINT_GITHUB= NEXUSWAVE_MAINT_PACKAGE= NEXUSWAVE_MAINT_SELF_UPDATE= "NEXUSWAVE_UPDATE_PUBLIC_KEY=$trusted_key"
 # A machine installed without a key gets the one the packages were just checked with.
 if [ "$apply" = 1 ] && [ -z "$(setting "$prefix/etc/maintenance.env" NEXUSWAVE_UPDATE_PUBLIC_KEY)" ]; then
   sed -i '/^NEXUSWAVE_UPDATE_PUBLIC_KEY=/d' "$prefix/etc/maintenance.env"

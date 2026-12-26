@@ -38,7 +38,9 @@ test("a checked build is copied and its package signed; nothing is overwritten",
   const done = sign(...args);
   assert.equal(done.status, 0, done.stderr);
   assert.match(done.stdout, /SIGNING=PASS/);
-  assert.ok(existsSync(join(out, "nexuswave-deploy-1.2.3.tgz")));
+  const deploy = JSON.parse(await readFile(join(out, "nexuswave-deploy-1.2.3.tgz.sig.json"), "utf8")) as { component: string; sha256: string; signature: string };
+  assert.equal(deploy.component, "deploy");
+  assert.ok(verify(null, Buffer.from(`nexuswave-pkg/1|deploy|1.2.3|${deploy.sha256}`), publicKey, Buffer.from(deploy.signature, "hex")));
   const signature = parseSignature(await readFile(join(out, "nexuswave-server-1.2.3.tgz.sig.json"), "utf8"));
   assert.ok(verify(null, signedMessage("server", "1.2.3", signature.sha256), publicKey, Buffer.from(signature.signature, "hex")));
   assert.match(sign(...args).stderr, /not overwritten/);

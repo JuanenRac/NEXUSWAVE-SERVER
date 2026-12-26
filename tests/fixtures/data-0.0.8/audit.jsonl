@@ -1,0 +1,11 @@
+{"at":"2026-12-26T02:08:39.290Z","actor":"admin-token","address":"127.0.0.1","action":"user add admin","status":201,"target":"owner"}
+{"at":"2026-12-26T02:08:39.408Z","actor":"admin-token","address":"127.0.0.1","action":"user add operator","status":201,"target":"operator1"}
+{"at":"2026-12-26T02:08:39.533Z","actor":"owner","address":"127.0.0.1","action":"login","status":200}
+{"at":"2026-12-26T02:08:39.558Z","actor":"owner","address":"127.0.0.1","action":"acknowledge alarm","status":200,"target":"mpx-1 level_silence"}
+{"at":"2026-12-26T02:08:39.568Z","actor":"owner","address":"127.0.0.1","action":"automation schedule 1","status":200}
+{"at":"2026-12-26T02:08:39.581Z","actor":"owner","address":"127.0.0.1","action":"history retention 48","status":200}
+{"at":"2026-12-26T02:08:39.591Z","actor":"owner","address":"127.0.0.1","action":"pairing settings pairing=on","status":200}
+{"at":"2026-12-26T02:08:39.600Z","actor":"owner","address":"127.0.0.1","action":"rds tmc on, ews on, operator start off","status":200,"target":"rds-alerts"}
+{"at":"2026-12-26T02:08:39.609Z","actor":"owner","address":"127.0.0.1","action":"silence log on","status":200,"target":"emission"}
+{"at":"2026-12-26T02:08:39.625Z","actor":"owner","address":"127.0.0.1","action":"power timetable on, maximum 0 W","status":200,"target":"tx-1"}
+{"at":"2026-12-26T02:08:39.736Z","actor":"owner","address":"127.0.0.1","action":"backup","status":200}

@@ -4,6 +4,7 @@
 
 import type { ChainNode } from "../chain";
 import type { Alarm } from "../monitoring/alarms";
+import { SIMULATED_MARK } from "../monitoring/texts";
 import type { DataDir } from "../storage";
 
 export const SILENCE_FILE = "silence.json";
@@ -68,7 +69,7 @@ export class SilenceLog {
 
   alarm(alarm: Alarm, nowMs: number): void {
     if (!SILENCE_CODE.test(alarm.code)) return;
-    this.say(alarm.node_id, `alarm:${alarm.code}`, alarm.active, alarm.code.startsWith("sim_"), nowMs);
+    this.say(alarm.node_id, `alarm:${alarm.code}`, alarm.active, alarm.code.startsWith("sim_") || (alarm.message?.endsWith(SIMULATED_MARK) ?? false), nowMs);
   }
 
   /** The nodes of the chain as they are now. */

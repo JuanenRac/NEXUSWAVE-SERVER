@@ -113,8 +113,12 @@ export class RdsAlerts {
     return this.entries.find((entry) => entry.node_id === nodeId && entry.end_ms === undefined);
   }
 
-  isOn(nodeId: string): boolean {
-    return this.open(nodeId) !== undefined;
+  /** A warning the node itself says it holds: started on its panel or by another program, the server did not send it. */
+  held: (nodeId: string, nowMs: number) => boolean = () => false;
+
+  /** True while a warning is on at a node: settings composed here without it would end it. */
+  isOn(nodeId: string, nowMs: number = Date.now()): boolean {
+    return this.open(nodeId) !== undefined || this.held(nodeId, nowMs);
   }
 
   /** The warnings that are on, newest first. */

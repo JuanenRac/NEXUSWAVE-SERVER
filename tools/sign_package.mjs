@@ -27,7 +27,7 @@ if (args[0] === "--new-key" && args.length === 2) {
   if (args[2] === "--public") {
     console.log(`NEXUSWAVE_UPDATE_PUBLIC_KEY=${publicHex(key)}`);
   } else {
-    const match = /^nexuswave-(server|studio|monitoring)-([0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6})\.tgz$/.exec(basename(args[2]));
+    const match = /^nexuswave-(server|studio|monitoring|deploy)-([0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6})\.tgz$/.exec(basename(args[2]));
     if (match === null) fail("the package is named nexuswave-server-X.Y.Z.tgz, nexuswave-studio-X.Y.Z.tgz or nexuswave-monitoring-X.Y.Z.tgz");
     const [, component, version] = match;
     const sha256 = createHash("sha256").update(readFileSync(args[2])).digest("hex");

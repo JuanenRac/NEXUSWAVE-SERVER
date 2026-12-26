@@ -54,6 +54,7 @@ Then `sudo systemctl restart nexuswave-maintenance nexuswave-server`. The token 
 | `NEXUSWAVE_MAINT_GITHUB` | off | `1` lets it download releases |
 | `NEXUSWAVE_MAINT_PACKAGE` | off | `1` lets it take an uploaded file |
 | `NEXUSWAVE_UPDATE_PUBLIC_KEY` | empty | the key packages must be signed with |
+| `NEXUSWAVE_MAINT_SELF_UPDATE` | off | `1` lets it take its own new version after a server job, see below |
 | `NEXUSWAVE_MAINT_REPO_OWNER` | `JuanenRac` | the GitHub account of the releases |
 | `NEXUSWAVE_MAINT_ROOT` | `/opt/nexuswave` | where the programs are installed |
 | `NEXUSWAVE_MAINT_SOCKET` | `/run/nexuswave-maintenance/helper.sock` | the local socket (the server reads it too) |
@@ -66,3 +67,7 @@ Then `sudo systemctl restart nexuswave-maintenance nexuswave-server`. The token 
 ## Not there yet
 
 The helper does not update itself (install it again with the script). The administrator is whoever has the token or an account with the administrator role; a technician account may look and check but not install ([ACCOUNTS.md](ACCOUNTS.md)).
+
+## The helper updates itself
+
+The helper is a file of its own (`/opt/nexuswave/maintenance/maintenance.mjs`), so installing a server package does not change the helper that runs; the installer does. With `NEXUSWAVE_MAINT_SELF_UPDATE=1`, after an update or a way back of the server ends well, the helper takes the `dist/maintenance.mjs` of the version that now runs, only when that file says it can be tried and starts when tried. The one before is kept as `maintenance.mjs.previous`, and the service starts the new one 30 seconds later. An older helper that cannot be tried is left out, so a way back keeps the newer helper. A change of the unit file still needs the installer. Tried with temporary folders, not on a board.
