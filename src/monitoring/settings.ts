@@ -2,7 +2,7 @@
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 
 import type { DataDir } from "../storage";
-import type { AlarmState } from "./alarms";
+import type { AlarmState, HistoryEntry } from "./alarms";
 import { codeText, isLanguage, translateMessage, type Language } from "./texts";
 
 export const ALARM_SETTINGS_FILE = "alarm-settings.json";
@@ -52,6 +52,12 @@ export class AlarmSettingsStore {
       ...(alarm.message === undefined ? {} : { message: translateMessage(alarm.message, language) }),
       ...(isLanguage(asked) ? codeText(alarm.code, language) ?? {} : {}),
     };
+  }
+
+  /** An entry of the history, with the title of a code known here when a language is asked for. */
+  past(entry: HistoryEntry, asked: unknown): HistoryEntry & { title?: string } {
+    const title = isLanguage(asked) ? codeText(entry.code, asked)?.title : undefined;
+    return title === undefined ? entry : { ...entry, title };
   }
 
   /** The setting goes in the backup of the API with the other settings. */

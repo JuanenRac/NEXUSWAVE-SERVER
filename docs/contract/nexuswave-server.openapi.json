@@ -7743,6 +7743,10 @@
           },
           "actor": {
             "type": "string"
+          },
+          "title": {
+            "type": "string",
+            "description": "With `lang` in the request: the title of a code the server has words for."
           }
         }
       },

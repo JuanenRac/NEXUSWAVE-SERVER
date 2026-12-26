@@ -15,7 +15,7 @@ Payload (`alarm` of NEXUSWAVE-CORE): `code`, `severity` (`info`, `warning`, `cri
 
 ## Language of the messages
 
-`GET /api/v1/alarms?lang=es` (`en`, `es`, `de`, `fr`, `it`, `ja`, `zh` or `pt`) answers the message of each active alarm in that language when it is one of the sentences the server knows, with `title` and `action` of the codes it has words for (`rds_emergency_warning`, `audio_stream_lost`, `audio_path_a_down`, `audio_path_b_down`). Any other message is answered as it was written. A screen that asks for no language gets the one of the station, set with `PUT /api/v1/alarm-settings` (`message_language`); none from the factory.
+`GET /api/v1/alarms?lang=es` (`en`, `es`, `de`, `fr`, `it`, `ja`, `zh` or `pt`) answers the message of each active alarm in that language when it is one of the sentences the server knows, with `title` and `action` of the codes it has words for (`rds_emergency_warning`, `audio_stream_lost`, `audio_path_a_down`, `audio_path_b_down`); the entries of the history of those codes get their `title` too. Any other message is answered as it was written. A screen that asks for no language gets the one of the station, set with `PUT /api/v1/alarm-settings` (`message_language`); none from the factory.
 
 A message of simulated readings ends with `[simulated]`, also when the node wrote `Simulated:` in front or only its readings say it.
 

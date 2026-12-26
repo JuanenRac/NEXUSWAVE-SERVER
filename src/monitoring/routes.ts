@@ -42,7 +42,7 @@ export function registerMonitoringRoutes(app: Express, options: MonitoringOption
 
   app.get("/api/v1/alarms", readable, (request, response) => {
     const { active, history } = alarms.list();
-    response.json({ active: active.map((alarm) => settings.shown(alarm, request.query.lang)), history });
+    response.json({ active: active.map((alarm) => settings.shown(alarm, request.query.lang)), history: history.map((entry) => settings.past(entry, request.query.lang)) });
   });
 
   app.get("/api/v1/alarm-settings", readable, (_request, response) => {

@@ -82,6 +82,8 @@ test("the language is asked for or set for the station; from the factory the mes
   const asked = await first("?lang=es");
   assert.equal(asked.message, "no llegan paquetes por el camino de red B [simulated]");
   assert.equal(asked.title, "Camino B del audio de red caído");
+  const past = ((await (await fetch(`${base}/api/v1/alarms?lang=es`)).json()) as { history: { title?: string }[] }).history[0];
+  assert.equal(past.title, "Camino B del audio de red caído");
 
   const put = (body: unknown, token = "admin-token") => fetch(`${base}/api/v1/alarm-settings`, {
     method: "PUT", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify(body),
