@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- The names of days and months of the live RDS, and the decimal mark of the frequency, can be in any of 26 station languages, the main European ones included; Polish L with a stroke is written as L instead of being left out.
+- The message of the alarm `network_path_down` of simulated readings ends with `[simulated]`, the same mark the monitoring service writes, so every screen says it in its own language.
 - The network readings of the nodes (`sync_error_us`, the two paths, their missed packets and their difference) are answered at `GET /api/v1/network`, and one path down raises the alarm `network_path_down`; the warning has its switch ([NETWORK_AND_NOTICES.md](docs/NETWORK_AND_NOTICES.md)). Not tried with two real networks.
 - Scheduled reports can be sent by e-mail and Telegram through two channels of the server, both off from the factory and set up by an administrator; the password and the bot token are sealed, never answered back and never logged. Tried against local stand-ins only, not against a real mail server or Telegram.
 

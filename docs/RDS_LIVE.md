@@ -32,7 +32,7 @@ The "now playing" and UECP inputs have **no password** and are off unless the se
 | `{artist}`, `{title}`, `{text}` | of the source |
 | `{now}` | in a list: what the sources give; the item is skipped when they give nothing |
 | `{hhmm}` or `{time}`, `{date}` | `09:05`, `24/12/2026` |
-| `{weekday}`, `{wd}`, `{daymonth}` | in the `language` of the programme (`ja` and `zh` in English) |
+| `{weekday}`, `{wd}`, `{daymonth}` | in the `language` of the programme, one of the station languages of NEXUSWAVE-CORE (`en`, `es`, `de`, `fr`, `it`, `pt-PT`, `ca`, `eu`, `gl`, `nl`, `da`, `sv`, `nb`, `fi`, `et`, `lv`, `lt`, `pl`, `cs`, `sk`, `sl`, `hr`, `hu`, `ro`, `ja`, `zh`; `ja` and `zh` in English) |
 | `{freq}`, `{freq_fm}`, `{fm_freq}`, `{freqfm}`, `{freq_mhz}` | `101.5`, `101.5 FM`, `FM 101.5`, `101.5FM`, `101.5MHZ`, with the decimal mark of the language |
 
 The time is the clock and time zone of the server, with its summer time. While the clock is not set (`clock_ok` false) what names it is left out. The frequency is `frequency_mhz`, typed by a person: no node reports it, so it does not follow a change of the transmitter; without it what names it is left out. This is apart from the clock time of group 4A.
