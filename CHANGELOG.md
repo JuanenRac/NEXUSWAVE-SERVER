@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- An emergency warning that an RDS node holds by itself (started on its panel or by another program, alarm `rds_emergency_warning`) is no longer ended by the server: the live texts of the node wait, and settings sent by hand that say nothing about the warning are answered `warning_on`. A node not heard for 3 minutes holds nothing. Tried with simulated messages only.
+- The alarm `rds_emergency_warning` of a node, critical while the warning is on, no longer holds the power of its transmitter at 0 W as a fault does.
+- One silent network path raises one warning: the server does not add `network_path_down` for a path its node already reports with `audio_path_a_down` or `audio_path_b_down`.
 - The alarms `rds_emergency_warning`, `audio_stream_lost`, `audio_path_a_down` and `audio_path_b_down` of the nodes have a title, an action and their message in the eight languages: `GET /api/v1/alarms?lang=es` (or `en`, `de`, `fr`, `it`, `ja`, `zh`, `pt`) answers them.
 - A screen that does not ask for a language can get the messages in the one of the station: `GET` and `PUT /api/v1/alarm-settings` (administrator or technician). None from the factory: the messages are as the nodes wrote them. It is kept and goes in the backup.
 - An alarm of simulated readings ends with `[simulated]` however its node wrote it (`Simulated:` in front, or only its telemetry or capabilities saying it), and its silence is logged as simulated.

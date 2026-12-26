@@ -73,6 +73,12 @@ export class NetworkPaths {
     }
   }
 
+  /** Looks again at what is raised for a node, after one of its own alarms arrived. */
+  refresh(node_id: string, nowMs: number): void {
+    const node = this.nodes.get(node_id);
+    if (node !== undefined && nowMs - node.updated_ms <= NETWORK_STALE_MS) this.warn(node, nowMs);
+  }
+
   /** Takes the audio.mpx.status of a node; anything else is left. */
   addMessage(message: Envelope, nowMs: number): void {
     const { node_id, metrics, simulated } = message.payload;
@@ -95,7 +101,8 @@ export class NetworkPaths {
   }
 
   private warn(node: NetworkNode, nowMs: number): void {
-    const silent = silentPaths(node.metrics);
+    // A node that raises the alarm of a path itself has said it: one warning for one path.
+    const silent = silentPaths(node.metrics).filter((path) => !this.alarms.has(node.node_id, `audio_path_${path.toLowerCase()}_down`));
     if (silent.length === 0) return this.clear(node.node_id, nowMs);
     if (!this.settings.path_alarm) return;
     const text = `no packets on path ${silent.join(" and ")}${node.simulated ? " [simulated]" : ""}`;

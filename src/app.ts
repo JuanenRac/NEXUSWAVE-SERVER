@@ -26,7 +26,7 @@ import { HistoryControl } from "./history/settings";
 import { History } from "./history/store";
 import { noChain, withoutMeters, type ChainSource } from "./chain";
 import { FailureLimiter, RequestLimiter } from "./limiter";
-import { AlarmStore, parseAlarm } from "./monitoring/alarms";
+import { AlarmStore, EMERGENCY_WARNING_CODE, HELD_FRESH_MS, parseAlarm } from "./monitoring/alarms";
 import { CommandCenter } from "./monitoring/commands";
 import { registerMonitoringRoutes } from "./monitoring/routes";
 import { AlarmSettingsStore } from "./monitoring/settings";
@@ -174,6 +174,7 @@ export function createApp(
       const marked = simulatedNodes.mark(alarm);
       monitoring.alarms.apply(marked, Date.now());
       silence.alarm(marked, Date.now());
+      network.refresh(alarm.node_id, Date.now());
     }
     monitoring.commands.reply(message, Date.now());
     power.addMessage(message, Date.now());
@@ -187,6 +188,9 @@ export function createApp(
   const admins = updates?.limiter ?? new FailureLimiter();
   rdsAlerts.simulated = (nodeId) =>
     simulatedNodes.has(nodeId) || chain(Date.now()).nodes.some((node) => node.node_id === nodeId && node.simulated === true);
+  rdsAlerts.held = (nodeId, nowMs) =>
+    monitoring.alarms.has(nodeId, EMERGENCY_WARNING_CODE) &&
+    registry.list(nowMs).some((node) => node.node_id === nodeId && nowMs - node.last_seen_ms <= HELD_FRESH_MS);
   // The live texts waited while the warning was on: they are composed and sent again.
   rdsAlerts.onEnd = (nodeId) => rdsLive.resend(nodeId);
   rdsAlerts.onSwitch = () => rdsLive.resend();

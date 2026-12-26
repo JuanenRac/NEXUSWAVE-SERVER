@@ -229,7 +229,7 @@ const power = new PowerSchedules(folder, {
   send: (nodeId, powerW, nowMs) => commands.send(nodeId, POWER_SET, { power_w: powerW }, DEFAULT_TIMEOUT_MS, "power-timetable", nowMs),
   command: (requestId, nowMs) => commands.list(nowMs).find((item) => item.request_id === requestId),
   online: (nodeId, nowMs) => registry.list(nowMs).some((node) => node.node_id === nodeId && node.online),
-  critical: (nodeId) => alarms.list().active.some((alarm) => alarm.node_id === nodeId && alarm.severity === "critical"),
+  critical: (nodeId) => alarms.criticalFault(nodeId),
 });
 await power.load();
 setInterval(() => power.tick(Date.now()), 1000).unref();
@@ -304,6 +304,7 @@ if (config.mqttUrl !== null) {
       const marked = simulatedNodes.mark(alarm);
       alarms.apply(marked, Date.now());
       silence.alarm(marked, Date.now());
+      network.refresh(alarm.node_id, Date.now());
     }
     commands.reply(message, Date.now());
     if (!packet.retain) power.addMessage(message, Date.now());
