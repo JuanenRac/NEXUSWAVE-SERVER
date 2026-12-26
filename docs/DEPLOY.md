@@ -22,6 +22,8 @@ On the machine (needs `git`, `python3`, `openssl` and the network). It installs,
 d=$(mktemp -d) && git clone -q --depth 1 https://github.com/JuanenRac/NEXUSWAVE-SERVER.git "$d" && sudo python3 "$d/deploy/update.py" --lan --apply
 ```
 
+The downloads go to `/var/cache/nexuswave-install` (as root) or `/var/tmp/nexuswave-install-<user number>`; a folder that is a link, belongs to another user or that others may write in is refused, because what is there is run afterwards (`--allow-shared-work` takes it anyway, off by default).
+
 Without `--apply` it only prints the plan. `--lan` opens HTTPS (port 18543) to the network on a first installation. After the change it checks the services, the ports, HTTPS with the certificate of the machine and Studio, and ends with `CHECK=PASS` or `CHECK=FAIL`. With the same file:
 
 ```

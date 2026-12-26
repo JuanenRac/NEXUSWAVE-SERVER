@@ -98,13 +98,19 @@ sed -i '/^NEXUSWAVE_UPDATE_PUBLIC_KEY=/d' /opt/nexuswave/etc/maintenance.env
 first_account
 sign_in
 kept > /root/kept
+cp /opt/nexuswave/etc/server.env /root/server.env.older
 
 step "one command updates it to the latest releases"
 $update --apply
 new="$(running)"
 [ "$new" != "$old" ] || die "the version did not change from $old"
 sign_in
-[ "$(kept)" = "$(cat /root/kept)" ] || die "settings or the certificate changed"
+# The update may bring a part the older installation did not have, and with it its tokens: what was set stays.
+while IFS= read -r line; do
+  case "$line" in *=) ;; *) grep -qxF -- "$line" /opt/nexuswave/etc/server.env || die "a setting of server.env changed" ;; esac
+done < /root/server.env.older
+[ "$(kept | grep -v server.env)" = "$(grep -v server.env /root/kept)" ] || die "settings or the certificate changed"
+kept > /root/kept
 
 step "back to the version before, and forward again"
 $update --rollback --apply
