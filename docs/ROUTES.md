@@ -17,6 +17,12 @@
 | PUT | `/api/v1/pairing-settings` | administrator: `pairing` and `discovery`, one or both |
 | POST | `/api/v1/pairing/code` | administrator: a code of one use and five minutes for the QR (`origin` optional); `404` while pairing is off |
 | GET | `/api/v1/pairing/{code}` | no session: the address and the certificate fingerprint, once; 10 tries a minute |
+| GET | `/api/v1/network` | anyone who reaches the server; bearer `NEXUSWAVE_READ_TOKEN` when it is set: the network readings of the nodes and the switch of the path warning ([NETWORK_AND_NOTICES.md](NETWORK_AND_NOTICES.md)) |
+| PUT | `/api/v1/network` | administrator or technician: `path_alarm`, on or off |
+| GET | `/api/v1/notices` | administrator: the e-mail and Telegram channels, without their secrets |
+| PUT | `/api/v1/notices` | administrator: what changes of one or both channels |
+| POST | `/api/v1/notices/test` | administrator: a test notice by one channel |
+| POST | `/api/v1/notices/report` | bearer `NEXUSWAVE_INGEST_TOKEN`: a report to send by the channels that are on |
 | POST | `/api/v1/messages` | bearer `NEXUSWAVE_INGEST_TOKEN`; after too many failed tokens an address gets `429` with `Retry-After` |
 | GET | `/api/v1/update` | administrator or technician; installed versions, what is staged, the job and the history; `{"enabled":false}` while updating is off |
 | POST | `/api/v1/update/check` | administrator or technician; downloads and verifies the newest GitHub release of `server` or `studio` and answers a plan; installs nothing |

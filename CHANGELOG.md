@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- The network readings of the nodes (`sync_error_us`, the two paths, their missed packets and their difference) are answered at `GET /api/v1/network`, and one path down raises the alarm `network_path_down`; the warning has its switch ([NETWORK_AND_NOTICES.md](docs/NETWORK_AND_NOTICES.md)). Not tried with two real networks.
+- Scheduled reports can be sent by e-mail and Telegram through two channels of the server, both off from the factory and set up by an administrator; the password and the bot token are sealed, never answered back and never logged. Tried against local stand-ins only, not against a real mail server or Telegram.
+
 ## [0.0.8] - Sign-in and level data for the new Studio
 
 - The simulated input levels move around -18 dBFS, a realistic programme level, instead of close to full scale.
