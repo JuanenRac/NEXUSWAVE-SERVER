@@ -2,14 +2,18 @@
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 
 import assert from "node:assert/strict";
+import { once } from "node:events";
 import { mkdtemp, rm } from "node:fs/promises";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { createApp } from "../src/app";
 import { CommandCenter } from "../src/monitoring/commands";
 import { forLive, readAlertKeys, withAlarmOff, type AlertKeys } from "../src/rds/alertKeys";
 import { LIMIT_ACTOR, parseAlertSwitches, RdsAlerts } from "../src/rds/alerts";
 import { parseProgramme, emptyProgramme } from "../src/rds/model";
+import { NodeRegistry } from "../src/registry";
 import { DataDir } from "../src/storage";
 
 const HEAD = "nexuswave-rds=1\npi=E2C1\n";
@@ -100,6 +104,39 @@ test("a refusal of the node ends the warning; a restart of the server keeps it",
   assert.equal(await again.end("rds-1", "ana", 30), null);
 });
 
+test("a warning a node holds by itself is in the log, and the one the server sent is not written twice", async (t) => {
+  const path = await mkdtemp(join(tmpdir(), "nexuswave-alerts-"));
+  t.after(() => rm(path, { recursive: true, force: true }));
+  const folder = await DataDir.open(path);
+  const { alerts, commands, send } = world(folder);
+  const alarm = (active: boolean, severity: "warning" | "critical" = "critical", message?: string) =>
+    ({ node_id: "rds-1", code: "rds_emergency_warning", severity, active, ...(message === undefined ? {} : { message }) });
+  await alerts.heard(alarm(true, "warning", "Test of the emergency warning [simulated]"), 1000);
+  await alerts.heard(alarm(true), 2000);
+  await alerts.heard(alarm(true), 2500);
+  // Not one the server can end: no banner for it.
+  assert.deepEqual(alerts.active(), []);
+  assert.equal(await alerts.end("rds-1", "ana", 2600), null);
+  const again = new RdsAlerts(commands, folder);
+  await again.load();
+  await again.heard(alarm(false), 3000);
+  assert.deepEqual(again.query(0, 10_000, 10).map((item) => [item.state, item.by, item.end_reason, item.ended_by, item.simulated]),
+    [["alarm", "rds-1", "ended", "rds-1", false], ["test", "rds-1", "replaced", "rds-1", true]]);
+  assert.equal("node_held" in again.query(0, 10_000, 1)[0], false);
+  await alerts.change({ ews: true });
+  await send(ALARM, 4000);
+  await alerts.heard(alarm(true), 4100);
+  assert.equal(alerts.query(3500, 10_000, 10).filter((item) => item.end_ms === undefined).length, 1);
+  assert.equal(alerts.active()[0].by, "ana");
+});
+
+test("settings sent from here close the warning the node held", async () => {
+  const { alerts, send } = world();
+  await alerts.heard({ node_id: "rds-1", code: "rds_emergency_warning", severity: "critical", active: true }, 0);
+  assert.equal(await send(`${HEAD}ews_alarm=off\n`, 1000), "sent");
+  assert.deepEqual(alerts.query(0, 10_000, 10).map((item) => [item.end_reason, item.ended_by]), [["ended", "ana"]]);
+});
+
 test("the ranges of the keys are those of the engine", () => {
   const code = (more: string) => {
     const read = readAlertKeys(HEAD + more);
@@ -134,4 +171,23 @@ test("an operator starts an alarm only while the server allows it, with the same
   assert.equal(alerts.query(0, 10_000, 1)[0].state, "alarm");
   await alerts.change({ operator_start: false });
   assert.equal(await send(ALARM, 2000, "operator"), "forbidden");
+});
+
+test("the alarm message of a node reaches the emission log", async (t) => {
+  const app = createApp(new NodeRegistry(), "ingest-token");
+  const server = app.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(() => void server.close());
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const send = (active: boolean) => fetch(`${base}/api/v1/messages`, {
+    method: "POST", headers: { authorization: "Bearer ingest-token", "content-type": "application/json" },
+    body: JSON.stringify({ schema_version: "0.0.1", msg_type: "node.alarm.event", msg_id: "1", timestamp_ms: 1, source: "rds-1",
+      payload: { code: "rds_emergency_warning", severity: "critical", active } }),
+  });
+  const warnings = async () => ((await (await fetch(`${base}/api/v1/emission`)).json()) as { warnings: Record<string, unknown>[] }).warnings;
+  assert.equal((await send(true)).status, 202);
+  assert.equal((await send(true)).status, 202);
+  assert.deepEqual((await warnings()).map((item) => [item.node_id, item.by, item.state, item.end_ms]), [["rds-1", "rds-1", "alarm", undefined]]);
+  assert.equal((await send(false)).status, 202);
+  assert.equal((await warnings())[0].end_reason, "ended");
 });
