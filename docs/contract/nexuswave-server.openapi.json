@@ -8028,6 +8028,11 @@
                   "port": {
                     "type": "integer"
                   },
+                  "certificate": {
+                    "type": "string",
+                    "maxLength": 4096,
+                    "description": "The certificate of the node (PEM); it must have that SHA-256, and it is the only one trusted for the connection"
+                  },
                   "fingerprint": {
                     "type": "string"
                   },
@@ -8041,6 +8046,7 @@
                   "confirm",
                   "host",
                   "fingerprint",
+                  "certificate",
                   "password"
                 ]
               }
@@ -8059,7 +8065,7 @@
             }
           },
           "400": {
-            "description": "`bad_node`, `bad_address`, `bad_fingerprint`, `bad_password`, `not_confirmed`, or the body is not JSON",
+            "description": "`bad_node`, `bad_address`, `bad_fingerprint`, `bad_certificate`, `bad_password`, `not_confirmed`, or the body is not JSON",
             "content": {
               "application/json": {
                 "schema": {

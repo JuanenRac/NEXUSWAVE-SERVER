@@ -1,8 +1,9 @@
 // NEXUSWAVE-SERVER - hands a signed image to a node through its web panel (HTTPS, the panel password).
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 //
-// A node makes its own certificate, so no authority knows it: the certificate is compared with the SHA-256 the node prints
-// on its serial port, and nothing, the password included, is written to a connection that shows another one.
+// A node makes its own certificate, so no authority knows it: that certificate is the only one trusted for the connection,
+// and it must be the one with the SHA-256 the node prints on its serial port. Nothing, the password included, is written to a
+// connection that shows another one.
 
 import { createHash } from "node:crypto";
 import { request } from "node:http";
@@ -14,6 +15,8 @@ export interface Target {
   port: number;
   /** SHA-256 of the certificate of the node, 64 hexadecimal digits. */
   fingerprint: string;
+  /** The certificate of the node itself (PEM). */
+  certificate: string;
   password: string;
 }
 
@@ -24,16 +27,19 @@ const ANSWER_MS = 180_000;
 
 function pinned(target: Target): Promise<TLSSocket> {
   return new Promise((resolve, reject) => {
-    const socket = connect({ host: target.host, port: target.port, rejectUnauthorized: false, minVersion: "TLSv1.2" });
+    const socket = connect({
+      host: target.host,
+      port: target.port,
+      minVersion: "TLSv1.2",
+      ca: target.certificate,
+      // The certificate of a node names the node, not an address: what counts is that it is the expected one.
+      checkServerIdentity: (_host, peer) =>
+        createHash("sha256").update(peer.raw).digest("hex") === target.fingerprint ? undefined : new Error("ERR_CERT_OTHER"),
+    });
     socket.setTimeout(CONNECT_MS, () => socket.destroy(new Error("timeout")));
-    socket.once("error", () => reject(new Rejected("unreachable", 502)));
+    socket.once("error", (error: NodeJS.ErrnoException) =>
+      reject(new Rejected(/CERT|SIGNATURE/.test(`${error.code} ${error.message}`) ? "wrong_certificate" : "unreachable", 502)));
     socket.once("secureConnect", () => {
-      const certificate = socket.getPeerCertificate().raw;
-      if (certificate === undefined || createHash("sha256").update(certificate).digest("hex") !== target.fingerprint) {
-        socket.destroy();
-        reject(new Rejected("wrong_certificate", 502));
-        return;
-      }
       socket.setTimeout(ANSWER_MS);
       resolve(socket);
     });
