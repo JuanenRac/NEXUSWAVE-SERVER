@@ -70,7 +70,10 @@ export interface NameFrame {
   align: "left" | "center" | "right";
 }
 
-export const LANGUAGES = ["en", "es", "de", "fr", "it", "ja", "zh", "pt-PT"] as const;
+/** The languages of a station, as `station_languages.json` of NEXUSWAVE-CORE names them; not the languages of the screens. */
+export const LANGUAGES = [
+  "en", "es", "de", "fr", "it", "ja", "zh", "pt-PT", "ca", "eu", "gl", "nl", "da", "sv", "nb", "fi", "et", "lv", "lt", "pl", "cs", "sk", "sl", "hr", "hu", "ro",
+] as const;
 export type Language = (typeof LANGUAGES)[number];
 
 /** The whole content of a time slot of the week. */

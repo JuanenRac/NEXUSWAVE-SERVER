@@ -98,7 +98,7 @@ export class NetworkPaths {
     const silent = silentPaths(node.metrics);
     if (silent.length === 0) return this.clear(node.node_id, nowMs);
     if (!this.settings.path_alarm) return;
-    const text = `no packets on path ${silent.join(" and ")}${node.simulated ? " (simulated)" : ""}`;
+    const text = `no packets on path ${silent.join(" and ")}${node.simulated ? " [simulated]" : ""}`;
     this.alarms.apply({ node_id: node.node_id, code: PATH_DOWN_CODE, severity: "warning", active: true, message: text }, nowMs);
   }
 

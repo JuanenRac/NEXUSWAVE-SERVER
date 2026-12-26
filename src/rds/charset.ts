@@ -21,6 +21,8 @@ characters.add("β");
 
 const SIMILAR: Record<string, string> = {
   "\u2018": "'", "\u2019": "'", "\u201c": '"', "\u201d": '"', "\u2013": "-", "\u2014": "-", "\u2026": "...", "\u00a0": " ",
+  // Letters with a stroke have no accent to take off.
+  "\u0142": "l", "\u0141": "L",
 };
 
 /**
