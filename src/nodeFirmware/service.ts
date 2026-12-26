@@ -4,13 +4,16 @@
 // Nothing is kept: the staged image lives in memory for an hour, and the address, certificate and panel password of a node
 // come with each send and are forgotten with it.
 
-import { createHash, generateKeyPairSync, randomBytes, sign, type KeyObject } from "node:crypto";
+import { createHash, generateKeyPairSync, randomBytes, sign, type KeyObject, X509Certificate } from "node:crypto";
 import { isIPv4 } from "node:net";
 import type { Reply } from "../maintenance/engine";
 import { Rejected } from "../maintenance/package";
 import { localAddress } from "../pairing/discovery";
 import { IMAGE_SCHEMA, imageMessage, parseImageSignature, verifyImage, type ImageSignature } from "./image";
 import type { SendImage, Target } from "./panel";
+
+/** A certificate of a node is well under this. */
+const MAX_CERTIFICATE_TEXT = 4096;
 
 export const IMAGE_PLAN_MS = 60 * 60_000;
 const HISTORY = 20;
@@ -108,9 +111,11 @@ export class NodeFirmware {
     if (!Number.isInteger(port) || (port as number) < 1 || (port as number) > 65535) throw new Rejected("bad_address", 400);
     const fingerprint = typeof input.fingerprint === "string" ? input.fingerprint.replaceAll(":", "").trim().toLowerCase() : "";
     if (!/^[0-9a-f]{64}$/.test(fingerprint)) throw new Rejected("bad_fingerprint", 400);
+    const certificate = typeof input.certificate === "string" ? input.certificate.trim() : "";
+    if (!isCertificateOf(certificate, fingerprint)) throw new Rejected("bad_certificate", 400);
     const password = input.password;
     if (typeof password !== "string" || password.length < 1 || password.length > 128) throw new Rejected("bad_password", 400);
-    return { host, port: port as number, fingerprint, password };
+    return { host, port: port as number, fingerprint, certificate, password };
   }
 
   send(input: Record<string, unknown>): Reply {
@@ -146,6 +151,16 @@ export class NodeFirmware {
     } catch (error) {
       return refused(error);
     }
+  }
+}
+
+/** One certificate in PEM, and the one with that SHA-256. */
+function isCertificateOf(pem: string, fingerprint: string): boolean {
+  if (pem.length > MAX_CERTIFICATE_TEXT || !pem.startsWith("-----BEGIN CERTIFICATE-----")) return false;
+  try {
+    return createHash("sha256").update(new X509Certificate(pem).raw).digest("hex") === fingerprint;
+  } catch {
+    return false;
   }
 }
 

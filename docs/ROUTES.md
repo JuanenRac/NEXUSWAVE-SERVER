@@ -34,7 +34,7 @@
 | POST | `/api/v1/update/system/upgrade` | administrator; `digest` of the list seen and `confirm: "system"`; installs exactly that list |
 | GET | `/api/v1/node-firmware` | administrator or technician; the staged image, the send and its history; `{"enabled":false}` while it is off |
 | POST | `/api/v1/node-firmware/image` | administrator; the image as the body and its `.sig.json` in `x-nexuswave-signature` (base64); verifies and keeps it |
-| POST | `/api/v1/node-firmware/send` | administrator; `plan`, `node_id`, `confirm` (the node id), `host`, `fingerprint`, `password`; sends the image to that node |
+| POST | `/api/v1/node-firmware/send` | administrator; `plan`, `node_id`, `confirm` (the node id), `host`, `fingerprint`, `certificate` (PEM), `password`; sends the image to that node |
 | POST | `/api/v1/login` | anyone; `name`, `password` and, with a second factor, `code` (of the application, or a recovery code); answers a session token. Needs a data folder |
 | POST | `/api/v1/logout` | a signed in account |
 | GET | `/api/v1/me` | a signed in account: its name, role, whether the second factor is on and how many recovery codes are left |

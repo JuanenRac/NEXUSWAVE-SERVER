@@ -13,7 +13,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { loadConfig } from "../src/config";
 import { Rejected } from "../src/maintenance/package";
-import { IMAGE_SCHEMA, imageMessage, parseImageSignature } from "../src/nodeFirmware/image";
+import { IMAGE_SCHEMA, imageMessage, parseImageSignature, verifyImage } from "../src/nodeFirmware/image";
 import { sendThroughPanel } from "../src/nodeFirmware/panel";
 import { IMAGE_PLAN_MS, NodeFirmware } from "../src/nodeFirmware/service";
 
@@ -28,7 +28,18 @@ function signed(image = IMAGE, key = privateKey): string {
   return JSON.stringify({ schema: IMAGE_SCHEMA, ...facts, signature: sign(null, imageMessage(facts), key).toString("hex") });
 }
 
-const NODE = { node_id: "rds-1", confirm: "rds-1", host: "192.168.1.50", fingerprint: "AB:".repeat(31) + "AB", password: "a panel password" };
+// A certificate of nobody, made for this test only; its key was thrown away.
+const CERTIFICATE = `-----BEGIN CERTIFICATE-----
+MIIBRTCB7aADAgECAhQhgAzCZgTuGR1su7DwY1QVH605kjAKBggqhkjOPQQDAjAR
+MQ8wDQYDVQQDDAZub2JvZHkwIBcNMjYxMjI2MTEwOTU2WhgPMjA3NjA0MDcxMTA5
+NTZaMBExDzANBgNVBAMMBm5vYm9keTBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IA
+BIi6DpLcwpNlRuKEwpnJlf0pf/eX4f+sa2RAjX8wrhYHRxy7o+ib49ag4I4g0JSp
+OOD1mx7JPNrqlahmhJ8CJHujITAfMB0GA1UdDgQWBBRdikeKPTT/0ukweMThN4n9
+i1+r4DAKBggqhkjOPQQDAgNHADBEAiAy99dF00PI5ATV5UsUunRDjKMLtxM54KfI
+wzbQdclyFAIgNkdJwr3nj/gj5dtFSDuo9WJJN2MBQncVtFPG8LGPcL4=
+-----END CERTIFICATE-----`;
+const FINGERPRINT = new X509Certificate(CERTIFICATE).fingerprint256;
+const NODE = { node_id: "rds-1", confirm: "rds-1", host: "192.168.1.50", fingerprint: FINGERPRINT, certificate: CERTIFICATE, password: "a panel password" };
 const code = (reply: { status: number; body: unknown }) => [reply.status, (reply.body as { error?: string }).error];
 
 test("it is off from the factory", () => {
@@ -49,6 +60,14 @@ test("only an image signed with the key of the server is staged", () => {
   assert.throws(() => parseImageSignature(JSON.stringify({ ...JSON.parse(signed()), size: 1e9 })), Rejected);
 });
 
+test("only bytes are an image, whatever else has a length", () => {
+  const signature = parseImageSignature(signed());
+  for (const other of [[...IMAGE], IMAGE.toString("latin1"), { length: IMAGE.length }]) {
+    assert.throws(() => verifyImage(other as unknown as Buffer, signature, publicKey), { code: "hash_mismatch" });
+  }
+  verifyImage(IMAGE, signature, publicKey);
+});
+
 test("a send needs the plan, the node typed again and an address of the local network", async () => {
   let now = 0;
   const sent: unknown[] = [];
@@ -61,12 +80,16 @@ test("a send needs the plan, the node typed again and an address of the local ne
   for (const host of ["8.8.8.8", "node.local", "192.168.1.50/x", ""]) assert.deepEqual(refused({ host }), [400, "bad_address"], host);
   assert.deepEqual(refused({ port: 70_000 }), [400, "bad_address"]);
   assert.deepEqual(refused({ fingerprint: "12" }), [400, "bad_fingerprint"]);
+  for (const certificate of [undefined, [CERTIFICATE], "not a certificate", "x".repeat(5000)]) {
+    assert.deepEqual(refused({ certificate }), [400, "bad_certificate"]);
+  }
+  assert.deepEqual(refused({ fingerprint: "0".repeat(64) }), [400, "bad_certificate"]);
   assert.deepEqual(refused({ password: "" }), [400, "bad_password"]);
   assert.equal(sent.length, 0);
   assert.equal(firmware.send({ plan, ...NODE }).status, 202);
   assert.deepEqual(refused({}), [409, "busy"]);
   await firmware.finished;
-  assert.deepEqual(sent, [{ host: NODE.host, port: 443, fingerprint: "ab".repeat(32), password: NODE.password }]);
+  assert.deepEqual(sent, [{ host: NODE.host, port: 443, fingerprint: FINGERPRINT.replaceAll(":", "").toLowerCase(), certificate: CERTIFICATE.trim(), password: NODE.password }]);
   // Neither the address nor the password stays in what the server answers.
   const told = JSON.stringify(firmware.status().body);
   assert.ok(!told.includes(NODE.password) && !told.includes(NODE.host));
@@ -100,8 +123,9 @@ test("the panel of a node gets the password and the image only when its certific
   // A configuration of its own: a machine may have one of another program named in OPENSSL_CONF.
   await writeFile(conf, "[req]\ndistinguished_name=name\n[name]\n");
   execFileSync("openssl", ["req", "-config", conf, "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes", "-days", "1",
-    "-subj", "/CN=node", "-keyout", key, "-out", cert], { stdio: "ignore" });
+    "-subj", "/CN=node", "-addext", "basicConstraints=CA:FALSE", "-keyout", key, "-out", cert], { stdio: "ignore" });
   const certificate = await readFile(cert);
+  assert.equal(new X509Certificate(certificate).ca, false); // as the certificate a node makes
   const fingerprint = createHash("sha256").update(new X509Certificate(certificate).raw).digest("hex");
 
   const seen: { url: string; headers: Record<string, unknown>; body: Buffer }[] = [];
@@ -121,9 +145,11 @@ test("the panel of a node gets the password and the image only when its certific
     node.closeAllConnections();
     node.close();
   });
-  const target = { host: "127.0.0.1", port: (node.address() as AddressInfo).port, fingerprint, password: "a panel password" };
+  const target = { host: "127.0.0.1", port: (node.address() as AddressInfo).port, fingerprint, certificate: certificate.toString(), password: "a panel password" };
 
   await assert.rejects(sendThroughPanel({ ...target, fingerprint: "0".repeat(64) }, IMAGE, signed()), { code: "wrong_certificate" });
+  // A certificate that is not the one of the node is not trusted, whatever its fingerprint says.
+  await assert.rejects(sendThroughPanel({ ...target, certificate: CERTIFICATE }, IMAGE, signed()), { code: "wrong_certificate" });
   assert.equal(seen.length, 0);
 
   await sendThroughPanel(target, IMAGE, signed());

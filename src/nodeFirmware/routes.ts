@@ -39,7 +39,7 @@ export function registerNodeFirmwareRoutes(app: Express, { firmware, accounts, a
     const image = Buffer.isBuffer(request.body) ? request.body : Buffer.alloc(0);
     answer(response, request, "image", firmware === null ? OFF : firmware.upload(signature, image));
   });
-  app.post("/api/v1/node-firmware/send", admin, express.json({ limit: 4096 }), (request, response) => {
+  app.post("/api/v1/node-firmware/send", admin, express.json({ limit: 8192 }), (request, response) => {
     const body = fields(request);
     const reply = firmware === null ? OFF : firmware.send(body);
     answer(response, request, "send", reply, reply.status === 202 ? String(body.node_id) : undefined);

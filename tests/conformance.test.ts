@@ -4,6 +4,7 @@
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 
 import assert from "node:assert/strict";
+import { X509Certificate } from "node:crypto";
 import { once } from "node:events";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import type { AddressInfo } from "node:net";
@@ -332,7 +333,17 @@ test("every operation of the contract succeeds with an answer of the declared sh
   assert.equal((await call("GET /api/v1/update/system", { auth: ADMIN })).body.report.state, "done");
 
   const image = Buffer.from("simulated node image");
-  const toNode = { node_id: "rds-1", confirm: "rds-1", host: "192.168.1.50", fingerprint: "0".repeat(64), password: "a panel password" };
+  // A certificate of nobody, made for tests only; nothing is connected to here.
+  const certificate = `-----BEGIN CERTIFICATE-----
+MIIBRTCB7aADAgECAhQhgAzCZgTuGR1su7DwY1QVH605kjAKBggqhkjOPQQDAjAR
+MQ8wDQYDVQQDDAZub2JvZHkwIBcNMjYxMjI2MTEwOTU2WhgPMjA3NjA0MDcxMTA5
+NTZaMBExDzANBgNVBAMMBm5vYm9keTBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IA
+BIi6DpLcwpNlRuKEwpnJlf0pf/eX4f+sa2RAjX8wrhYHRxy7o+ib49ag4I4g0JSp
+OOD1mx7JPNrqlahmhJ8CJHujITAfMB0GA1UdDgQWBBRdikeKPTT/0ukweMThN4n9
+i1+r4DAKBggqhkjOPQQDAgNHADBEAiAy99dF00PI5ATV5UsUunRDjKMLtxM54KfI
+wzbQdclyFAIgNkdJwr3nj/gj5dtFSDuo9WJJN2MBQncVtFPG8LGPcL4=
+-----END CERTIFICATE-----`;
+  const toNode = { node_id: "rds-1", confirm: "rds-1", host: "192.168.1.50", fingerprint: new X509Certificate(certificate).fingerprint256, certificate, password: "a panel password" };
   const staged = (await call("GET /api/v1/node-firmware", { auth: ADMIN })).body.plan;
   await call("POST /api/v1/node-firmware/send", { auth: ADMIN, body: { plan: staged.id, ...toNode } });
   await state.firmware.finished;

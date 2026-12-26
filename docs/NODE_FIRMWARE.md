@@ -5,8 +5,8 @@ The server can hand a signed image to one node through the web panel of that nod
 ## What it does
 
 1. An administrator uploads an image and its `.sig.json` (`POST /api/v1/node-firmware/image`). The server checks the size, the SHA-256 and the Ed25519 signature that NEXUSWAVE-FIRMWARE writes (`nexuswave-fw/1|component|board|version|size|sha256`) with the key set on the server. It keeps the image in memory for one hour.
-2. The administrator sends it to one node (`POST /api/v1/node-firmware/send`): the plan, the node id, the node id again as `confirm`, the address of the node, the SHA-256 of its certificate (`panel show` on its serial port) and the password of its panel.
-3. The server opens HTTPS to that address, compares the certificate before writing anything, signs in and sends the image. The node checks the signature, the component, the board and the version by itself, refuses when a restart would cut something, and restarts.
+2. The administrator sends it to one node (`POST /api/v1/node-firmware/send`): the plan, the node id, the node id again as `confirm`, the address of the node, the SHA-256 of its certificate (`panel show` on its serial port), the certificate itself in PEM (`certificate`) and the password of its panel. The certificate can be saved from a browser that opens the panel, or with `openssl s_client -connect <address>:443 </dev/null | openssl x509`; the server takes it only when it has that SHA-256.
+3. The server opens HTTPS to that address trusting that certificate and no other, signs in and sends the image. The node checks the signature, the component, the board and the version by itself, refuses when a restart would cut something, and restarts.
 
 The address, the certificate and the password are used for that send and forgotten: they are not kept, not logged and not in any backup. Only private, link-local and loopback IPv4 addresses are taken. One send at a time. The audit log says who sent which node, not where it is.
 

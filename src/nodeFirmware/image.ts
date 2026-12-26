@@ -52,6 +52,8 @@ export function parseImageSignature(text: string): ImageSignature {
 /** Size, hash and signature. Without a key on the server nothing is accepted. */
 export function verifyImage(image: Buffer, signature: ImageSignature, key: KeyObject | null): void {
   if (key === null) throw new Rejected("no_key");
+  // What comes with a request is checked for what it is: an array or a text also has a length.
+  if (typeof image !== "object" || Array.isArray(image) || !Buffer.isBuffer(image)) throw new Rejected("hash_mismatch");
   if (image.length !== signature.size || createHash("sha256").update(image).digest("hex") !== signature.sha256) {
     throw new Rejected("hash_mismatch");
   }
