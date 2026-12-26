@@ -31,6 +31,7 @@ See `.env.example`. A wrong value stops the server at start.
 | `NEXUSWAVE_RDS_SOURCE_DIR` | empty: no file sources | [RDS_LIVE.md](RDS_LIVE.md) |
 | `NEXUSWAVE_RDS_ALLOWED_HOSTS` | empty | [RDS_LIVE.md](RDS_LIVE.md) |
 | `NEXUSWAVE_UPDATE`, `NEXUSWAVE_UPDATE_SIMULATE`, `NEXUSWAVE_MAINT_SOCKET` | off, off, `/run/nexuswave-maintenance/helper.sock` | [UPDATES.md](UPDATES.md) |
+| `NEXUSWAVE_NODE_FIRMWARE`, `NEXUSWAVE_NODE_FIRMWARE_PUBLIC_KEY`, `NEXUSWAVE_NODE_FIRMWARE_SIMULATE` | off, empty, off | [NODE_FIRMWARE.md](NODE_FIRMWARE.md) |
 | `NEXUSWAVE_RESTART` | off | below |
 | `NEXUSWAVE_SESSIONS_PER_ACCOUNT` | 16 | below |
 | `NEXUSWAVE_HISTORY_HOURS`, `NEXUSWAVE_HISTORY_STEP_S`, `NEXUSWAVE_HISTORY_MAX_POINTS` | 24, 10, 1000000 | below |

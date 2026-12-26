@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- An administrator can send signed firmware to a node through its web panel (`/api/v1/node-firmware`, [NODE_FIRMWARE.md](docs/NODE_FIRMWARE.md)): the image is verified on the server, the certificate of the node is compared before anything is sent, and its address and password are not kept. Off from the factory; tried with a stand-in for the panel only, not with a board.
+- The maintenance helper can list and upgrade the Debian packages of the machine for Studio (`/api/v1/update/system`): a check, then an upgrade of exactly the list that was seen, never a new release of the distribution and never a restart. Off from the factory (`NEXUSWAVE_MAINT_SYSTEM`); tried with a stand-in for apt only.
+- Shared project tool: `ctest` runs with `--no-tests=error`, and the changelog is no longer merged with `merge=union`.
 - `deploy/update.py` refuses a download folder that is a link, belongs to another user or that others may write in; `--allow-shared-work` (off by default) takes it anyway.
 - Emission log: an emergency warning or its test that an RDS node holds by itself (alarm `rds_emergency_warning`) is written among the `warnings` of `GET /api/v1/emission`, with the node as its author, and ends when the node clears the alarm. Tried with simulated messages only.
 

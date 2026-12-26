@@ -2,13 +2,15 @@
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 
 import { execFile } from "node:child_process";
-import { chmod, rm } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { chmod, readFile, rm } from "node:fs/promises";
 import { promisify } from "node:util";
 import { join } from "node:path";
 import { Engine } from "./engine";
 import { SELF_TEST_MARK, updateHelper } from "./selfUpdate";
 import { publicKeyFrom, type Component } from "./package";
 import { helperServer } from "./service";
+import { SystemPackages } from "./system";
 
 const run = promisify(execFile);
 const env = process.env;
@@ -75,9 +77,30 @@ const engine = new Engine({
   },
 });
 
+// apt writes all over the system, which this unit may not: each call runs as a unit of its own, and writes to a file so
+// that restarting the helper does not cut it.
+const aptLog = join(root, "maintenance", "state", "apt.log");
+const system = new SystemPackages({
+  enabled: env.NEXUSWAVE_MAINT_SYSTEM === "1",
+  rebootRequired: () => existsSync("/var/run/reboot-required"),
+  apt: async (args) => {
+    await rm(aptLog, { force: true });
+    let code = 0;
+    try {
+      await run("systemd-run", [
+        "--quiet", "--wait", "--collect", "-p", `StandardOutput=truncate:${aptLog}`, "-p", "StandardError=inherit",
+        "--setenv=DEBIAN_FRONTEND=noninteractive", "--setenv=NEEDRESTART_MODE=l", "--setenv=LC_ALL=C", "apt-get", ...args,
+      ], { timeout: 3_600_000 });
+    } catch {
+      code = 1;
+    }
+    return { code, output: await readFile(aptLog, "utf8").catch(() => "") };
+  },
+});
+
 await engine.recover();
 await rm(socket, { force: true });
-helperServer(engine).listen(socket, () => {
+helperServer(engine, system).listen(socket, () => {
   void chmod(socket, 0o660);
   console.log(`NEXUSWAVE maintenance helper on ${socket}`);
 });

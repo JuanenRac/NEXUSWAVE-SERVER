@@ -55,10 +55,15 @@ Then `sudo systemctl restart nexuswave-maintenance nexuswave-server`. The token 
 | `NEXUSWAVE_MAINT_PACKAGE` | off | `1` lets it take an uploaded file |
 | `NEXUSWAVE_UPDATE_PUBLIC_KEY` | empty | the key packages must be signed with |
 | `NEXUSWAVE_MAINT_SELF_UPDATE` | off | `1` lets it take its own new version after a server job, see below |
+| `NEXUSWAVE_MAINT_SYSTEM` | off | `1` lets it list and upgrade the packages of Debian, see below |
 | `NEXUSWAVE_MAINT_REPO_OWNER` | `JuanenRac` | the GitHub account of the releases |
 | `NEXUSWAVE_MAINT_ROOT` | `/opt/nexuswave` | where the programs are installed |
 | `NEXUSWAVE_MAINT_SOCKET` | `/run/nexuswave-maintenance/helper.sock` | the local socket (the server reads it too) |
 | `NEXUSWAVE_MAINT_HEALTH_URL` | `http://127.0.0.1:<NEXUSWAVE_PORT>/healthz` | change it when the server listens on another address |
+
+## Packages of the operating system
+
+With `NEXUSWAVE_MAINT_SYSTEM=1` in `maintenance.env` (and updating switched on in the server) the Debian packages of the machine can be seen and upgraded. A check (`apt-get update` and a dry run) lists what would change and gives the list a digest; an upgrade carries that digest and `confirm: "system"`, makes the list again and installs only when it is the same (`apt-get upgrade --with-new-pkgs`). No package is removed, a new release of the distribution is refused, the machine is never restarted (`reboot_required` says when it should be) and settings files changed by a person are kept. Each call of apt runs as a transient unit of its own (`systemd-run`), since the helper may not write to the system. A service that apt upgrades may be restarted by its own package. In the simulator one made-up package waits. Tried with a stand-in for apt only, not on a board.
 
 ## Trying it without a machine
 
