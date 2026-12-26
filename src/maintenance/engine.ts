@@ -47,6 +47,8 @@ export interface EngineOptions {
   healthy: (component: Component) => Promise<boolean>;
   /** Puts node_modules in a new server folder when they cannot be copied from the running one. */
   installDependencies: (folder: string) => Promise<void>;
+  /** After a job on the server ended well, with the folder of the version that runs now. */
+  serverChanged?: (folder: string) => Promise<void>;
   now?: () => number;
 }
 
@@ -303,6 +305,11 @@ export class Engine implements UpdateBackend {
         const line = { at: new Date(this.now).toISOString(), kind: job.kind, component: job.component, from: job.from, to: job.version, result: job.state, error: job.error };
         await mkdir(this.state, { recursive: true });
         await appendFile(join(this.state, "history.jsonl"), `${JSON.stringify(line)}\n`);
+      })
+      .catch((error: unknown) => console.error(error))
+      .then(async () => {
+        if (job.state !== "done" || job.component !== "server") return;
+        await this.options.serverChanged?.(join(this.releases("server"), job.version));
       })
       .catch((error: unknown) => console.error(error))
       .finally(() => {

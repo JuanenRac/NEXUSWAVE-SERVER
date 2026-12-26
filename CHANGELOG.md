@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- The maintenance helper can take its own new version after an update of the server, so that it does not stay old until the installer runs: `NEXUSWAVE_MAINT_SELF_UPDATE=1` in `maintenance.env`, off from the factory. The new file must start when tried, and the one before is kept. Not tried on a board.
 - Updating keeps what the published release 0.0.8 had saved: a test starts this server on a data folder written by that release (accounts, alarms, schedule, power timetable, switches, silences) and restores its backup. Made-up values; not an upgrade of a board.
 - An emergency warning that an RDS node holds by itself (started on its panel or by another program, alarm `rds_emergency_warning`) is no longer ended by the server: the live texts of the node wait, and settings sent by hand that say nothing about the warning are answered `warning_on`. A node not heard for 3 minutes holds nothing. Tried with simulated messages only.
 - The alarm `rds_emergency_warning` of a node, critical while the warning is on, no longer holds the power of its transmitter at 0 W as a fault does.
