@@ -2,7 +2,7 @@
   "schema_version": "1.0",
   "ecosystem": "NEXUSWAVE",
   "name": "NEXUSWAVE-SERVER",
-  "version": "0.0.8",
+  "version": "0.0.9",
   "role": "API server: state, coordination of nodes and clients",
   "stack": "Node.js 22+ / TypeScript / Docker",
   "technologies": [
@@ -18,7 +18,7 @@
   "hardware_bound": false,
   "family": "Core Services",
   "parent": null,
-  "native_version": "0.0.8",
+  "native_version": "0.0.9",
   "build": "npm run typecheck && npm test && npm run build",
   "notes": "API server with accounts, roles, audit, backups, alarms, orders to nodes over MQTT, main and backup chains and updates that are off by default. Tried with automated tests and stand-ins; no order has reached a real node. Nothing has been tried on real hardware."
 }

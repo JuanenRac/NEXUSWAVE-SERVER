@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.0.9] - Network and node alarms, notices by email and Telegram, and signed installer
+
 - The archive of the installer is signed like the packages, and `deploy/update.py`, which runs it as root, stops when the signature is missing or does not hold. The only unsigned one it takes is that of the release 0.0.8, known by its SHA-256. `tools/release_sign.mjs` signs it with the package.
 - The maintenance helper can take its own new version after an update of the server, so that it does not stay old until the installer runs: `NEXUSWAVE_MAINT_SELF_UPDATE=1` in `maintenance.env`, off from the factory. The new file must start when tried, and the one before is kept. Not tried on a board.
 - Updating keeps what the published release 0.0.8 had saved: a test starts this server on a data folder written by that release (accounts, alarms, schedule, power timetable, switches, silences) and restores its backup. Made-up values; not an upgrade of a board.
