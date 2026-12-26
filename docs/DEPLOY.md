@@ -10,6 +10,8 @@
 * The files of a release: `nexuswave-server-X.Y.Z.tgz`, `nexuswave-deploy-X.Y.Z.tgz` (the installer), `nexuswave-studio-X.Y.Z.tgz`, the signature of each package (`.tgz.sig.json`) and the `SHA256SUMS` of each repository.
 * The public key the packages are signed with (64 hexadecimal digits), taken from a place you trust, not from the download itself.
 
+The archive of the installer is signed too (`nexuswave-deploy-X.Y.Z.tgz.sig.json`, component `deploy`). `deploy/update.py` runs it as root, so it checks that signature with `openssl` first and stops without it; the only unsigned one it takes is the one of the release 0.0.8, known by its SHA-256. By hand: check it the same way before unpacking it.
+
 **The releases 0.0.2 are not signed.** The installer refuses them, as it refuses every package without a valid signature; there is no option to skip the check.
 
 ## One command
@@ -209,7 +211,7 @@ node tools/release_sign.mjs --component server --run RUN_ID --key FILE --out dis
 node tools/release_sign.mjs --component studio --run RUN_ID --key FILE --out ../NEXUSWAVE-STUDIO/dist/release-X.Y.Z
 ```
 
-It downloads the build, checks its attestation and hashes, and signs the package.
+It downloads the build, checks its attestation and hashes, and signs the package and, for the server, the archive of the installer.
 3. Attach every file it lists, the `.sig.json` among them, to the GitHub release. Without that file a release cannot be installed from Studio.
 
 The public key for `--public-key`: `node tools/sign_package.mjs --key FILE --public`.

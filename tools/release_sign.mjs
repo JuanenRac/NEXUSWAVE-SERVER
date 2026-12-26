@@ -78,8 +78,10 @@ try {
   mkdirSync(out, { recursive: true });
   for (const name of files) copyFileSync(join(source, name), join(out, name));
   const signer = join(dirname(fileURLToPath(import.meta.url)), "sign_package.mjs");
-  execFileSync(process.execPath, [signer, "--key", key, join(out, packages[0])], { stdio: "inherit" });
-  console.log(`SIGNING=PASS ${[...files, `${packages[0]}.sig.json`].map((name) => join(out, name)).join(" ")}`);
+  // The archive of the installer is signed too: deploy/update.py runs it as root and checks it first.
+  const signed = [...packages, ...names.filter((name) => /^nexuswave-deploy-[0-9]+\.[0-9]+\.[0-9]+\.tgz$/.test(name))];
+  for (const name of signed) execFileSync(process.execPath, [signer, "--key", key, join(out, name)], { stdio: "inherit" });
+  console.log(`SIGNING=PASS ${[...files, ...signed.map((name) => `${name}.sig.json`)].map((name) => join(out, name)).join(" ")}`);
 } catch (error) {
   problem = error.message;
 } finally {
