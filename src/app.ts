@@ -172,7 +172,9 @@ export function createApp(
     simulatedNodes.note(message);
     if (alarm !== null) {
       const marked = simulatedNodes.mark(alarm);
-      monitoring.alarms.apply(marked, Date.now());
+      const changed = monitoring.alarms.apply(marked, Date.now());
+      // The emergency warning of a node goes into the emission log, however it was started.
+      if (changed && marked.code === EMERGENCY_WARNING_CODE) void rdsAlerts.heard(marked, Date.now());
       silence.alarm(marked, Date.now());
       network.refresh(alarm.node_id, Date.now());
     }

@@ -18,7 +18,9 @@ While it is on:
 - the live texts of that node wait, and are sent again when it ends;
 - a restart of the server keeps it, with its limit.
 
-The log records what the server sent and what the node refused. It does not know what is on air: `answered` says that the node acknowledged the order, and a node that restarts comes back with the alarm off.
+A warning that a node holds by itself (started on its panel or by another program, alarm `rds_emergency_warning`) is written to the same log when the node raises the alarm: `by` is the id of the node, `max_s` is 0 and `answered` is false. It ends when the node clears the alarm (`ended_by` is the node), or when somebody sends settings with `ews_alarm` from here. It is not in the `active` list of `GET /api/v1/rds-alerts`, because the server holds no settings to end it with. A node that goes silent leaves its entry open until it is heard again.
+
+The log records what the server sent, what a node says it holds and what the node refused. It does not know what is on air: `answered` says that the node acknowledged the order, and a node that restarts comes back with the alarm off.
 
 ## Ranges checked by the server
 

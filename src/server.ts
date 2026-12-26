@@ -29,7 +29,7 @@ import { RdsLive } from "./rds/live";
 import { HistoryControl } from "./history/settings";
 import { History } from "./history/store";
 import { FailureLimiter, RequestLimiter } from "./limiter";
-import { AlarmStore, parseAlarm } from "./monitoring/alarms";
+import { AlarmStore, EMERGENCY_WARNING_CODE, parseAlarm } from "./monitoring/alarms";
 import { CommandCenter, DEFAULT_TIMEOUT_MS, POWER_SET, RDS_APPLY } from "./monitoring/commands";
 import { AlarmSettingsStore } from "./monitoring/settings";
 import { SimulatedNodes } from "./monitoring/simulated";
@@ -302,7 +302,9 @@ if (config.mqttUrl !== null) {
     simulatedNodes.note(message);
     if (alarm !== null) {
       const marked = simulatedNodes.mark(alarm);
-      alarms.apply(marked, Date.now());
+      const changed = alarms.apply(marked, Date.now());
+      // The emergency warning of a node goes into the emission log, however it was started.
+      if (changed && marked.code === EMERGENCY_WARNING_CODE) void rdsAlerts.heard(marked, Date.now());
       silence.alarm(marked, Date.now());
       network.refresh(alarm.node_id, Date.now());
     }

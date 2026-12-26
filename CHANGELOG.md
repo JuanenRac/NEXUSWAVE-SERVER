@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Emission log: an emergency warning or its test that an RDS node holds by itself (alarm `rds_emergency_warning`) is written among the `warnings` of `GET /api/v1/emission`, with the node as its author, and ends when the node clears the alarm. Tried with simulated messages only.
+
 ## [0.0.9] - Network and node alarms, notices by email and Telegram, and signed installer
 
 - The archive of the installer is signed like the packages, and `deploy/update.py`, which runs it as root, stops when the signature is missing or does not hold. The only unsigned one it takes is that of the release 0.0.8, known by its SHA-256. `tools/release_sign.mjs` signs it with the package.

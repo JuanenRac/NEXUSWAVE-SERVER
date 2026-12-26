@@ -1,9 +1,11 @@
 // NEXUSWAVE-SERVER - the server side of traffic messages (TMC) and emergency warnings (EWS): the two switches, both off from
-// the factory, the warnings that are on, their time limit and their part of the emission log. A warning is only ever
-// started by a person, with a confirmation. Nothing here switches RF on, and nothing was checked against a receiver.
+// the factory, the warnings that are on, their time limit and their part of the emission log. The server only starts a
+// warning for a person, with a confirmation; a warning a node holds by itself is written down, never ended from here. Nothing here switches RF on, and nothing was checked against a receiver.
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 
+import type { Alarm } from "../monitoring/alarms";
 import { DEFAULT_TIMEOUT_MS, RDS_APPLY, type CommandCenter, type CommandState } from "../monitoring/commands";
+import { SIMULATED_MARK } from "../monitoring/texts";
 import type { DataDir } from "../storage";
 import { forLive, readAlertKeys, withAlarmOff, type AlertKeys } from "./alertKeys";
 
@@ -41,12 +43,14 @@ interface Kept extends Warning {
   /** The settings it is on with, to send them again with the alarm off; the order that started it. */
   settings: string;
   request_id: string;
+  /** The node raised it by itself: the server has no settings to end it with. */
+  node_held?: boolean;
 }
 
 export type Refusal = { status: 400 | 403 | 409; error: string };
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
-const shown = ({ settings: _settings, request_id: _request, ...warning }: Kept): Warning => warning;
+const shown = ({ settings: _settings, request_id: _request, node_held: _held, ...warning }: Kept): Warning => warning;
 
 /** The switches when the value is one of them or both and nothing else; null otherwise. */
 export function parseAlertSwitches(value: unknown): Partial<AlertSwitches> | null {
@@ -109,8 +113,44 @@ export class RdsAlerts {
     this.onSwitch();
   }
 
+  /** The warning the server sent that is on at a node. */
   private open(nodeId: string): Kept | undefined {
-    return this.entries.find((entry) => entry.node_id === nodeId && entry.end_ms === undefined);
+    return this.entries.find((entry) => entry.node_id === nodeId && entry.end_ms === undefined && entry.node_held !== true);
+  }
+
+  /** The warning a node raised by itself that is still on. */
+  private openAtNode(nodeId: string): Kept | undefined {
+    return this.entries.find((entry) => entry.node_id === nodeId && entry.end_ms === undefined && entry.node_held === true);
+  }
+
+  private add(entry: Omit<Kept, "sequence">): void {
+    this.sequence += 1;
+    this.entries.push({ sequence: this.sequence, ...entry });
+    // The oldest that has ended goes; one that is on is never forgotten.
+    const old = this.entries.findIndex((item) => item.end_ms !== undefined);
+    if (this.entries.length > MAX_WARNINGS && old >= 0) this.entries.splice(old, 1);
+  }
+
+  /**
+   * Writes down the alarm of an emergency warning of a node, when it changes. One the server sent is already in the log;
+   * one started at the node (its panel or another program) is added with the node as its author and ends when the node
+   * clears the alarm. The node raises its test as a warning and the alarm itself as critical.
+   */
+  async heard(alarm: Alarm, nowMs: number): Promise<void> {
+    const nodeId = alarm.node_id;
+    const state = !alarm.active ? null : alarm.severity === "critical" ? "alarm" : "test";
+    const current = this.openAtNode(nodeId);
+    if (current !== undefined && current.state === state) return;
+    if (current !== undefined) this.close(current, state === null ? "ended" : "replaced", nodeId, nowMs);
+    if (state !== null && this.open(nodeId) === undefined) {
+      this.add({
+        node_id: nodeId, state, start_ms: nowMs, max_s: 0, by: nodeId, answered: false,
+        simulated: this.simulated(nodeId) || (alarm.message?.endsWith(SIMULATED_MARK) ?? false), settings: "", request_id: "", node_held: true,
+      });
+    } else if (current === undefined) {
+      return;
+    }
+    await this.save();
   }
 
   /** A warning the node itself says it holds: started on its panel or by another program, the server did not send it. */
@@ -123,7 +163,7 @@ export class RdsAlerts {
 
   /** The warnings that are on, newest first. */
   active(): Warning[] {
-    return this.entries.filter((entry) => entry.end_ms === undefined).reverse().map(shown);
+    return this.entries.filter((entry) => entry.end_ms === undefined && entry.node_held !== true).reverse().map(shown);
   }
 
   /** What the settings the server composes may carry. */
@@ -156,21 +196,20 @@ export class RdsAlerts {
   async sent(nodeId: string, settings: string, keys: AlertKeys, command: CommandState, actor: string, nowMs: number): Promise<void> {
     const current = this.open(nodeId);
     const state = keys.ews && (keys.alarm === "test" || keys.alarm === "alarm") ? keys.alarm : null;
+    // Settings sent from here say what the node holds from now on.
+    const atNode = this.openAtNode(nodeId);
+    if (atNode !== undefined && keys.alarm !== null) this.close(atNode, state === null ? "ended" : "replaced", actor, nowMs);
     if (current !== undefined && current.state === state) {
       current.settings = settings;
       current.max_s = keys.maxMinutes * 60;
     } else {
       if (current !== undefined) this.close(current, state === null ? "ended" : "replaced", actor, nowMs);
       if (state !== null) {
-        this.sequence += 1;
-        this.entries.push({
-          sequence: this.sequence, node_id: nodeId, state, start_ms: nowMs, max_s: keys.maxMinutes * 60, by: actor, answered: false,
+        this.add({
+          node_id: nodeId, state, start_ms: nowMs, max_s: keys.maxMinutes * 60, by: actor, answered: false,
           simulated: this.simulated(nodeId), settings, request_id: command.request_id,
         });
-        // The oldest that has ended goes; one that is on is never forgotten.
-        const old = this.entries.findIndex((entry) => entry.end_ms !== undefined);
-        if (this.entries.length > MAX_WARNINGS && old >= 0) this.entries.splice(old, 1);
-      } else if (current === undefined) {
+      } else if (current === undefined && atNode?.end_ms === undefined) {
         return;
       }
     }
