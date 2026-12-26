@@ -196,6 +196,11 @@ test("every operation of the contract succeeds with an answer of the declared sh
   const admin = await signIn(call, "admin-1");
   await call("POST /api/v1/alarms/acknowledge", { auth: admin, body: { node_id: "mpx-1", code: "over_temperature" } });
   await call("GET /api/v1/alarms", { auth: admin });
+  await call("PUT /api/v1/alarm-settings", { auth: admin, body: { message_language: "es" } });
+  assert.equal((await call("PUT /api/v1/alarm-settings", { auth: admin, body: { message_language: "xx" } })).status, 400);
+  await call("GET /api/v1/alarm-settings", { auth: READ });
+  await call("POST /api/v1/messages", { auth: INGEST, body: message("mpx-1", "node.alarm.event", { code: "audio_path_a_down", severity: "warning", active: true, message: "no packets on network path A" }, "a1") });
+  await call("GET /api/v1/alarms", { auth: admin, query: "?lang=fr" });
   const order = { name: "identify", arguments: {} };
   await call("POST /api/v1/nodes/{node_id}/commands", { auth: admin, params: { node_id: "mpx-1" }, body: order });
   const rds = { settings: "nexuswave-rds=1\npi=C201\n" };

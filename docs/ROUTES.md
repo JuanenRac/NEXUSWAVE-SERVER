@@ -50,6 +50,8 @@
 | POST | `/api/v1/system/restart` | administrator, with `confirm` = `restart`; off unless `NEXUSWAVE_RESTART=1` |
 | GET | `/api/v1/alarms` | anyone who reaches the server; bearer `NEXUSWAVE_READ_TOKEN` when it is set: active alarms and history ([ALARMS_AND_COMMANDS.md](ALARMS_AND_COMMANDS.md)) |
 | POST | `/api/v1/alarms/acknowledge` | administrator, technician or operator |
+| GET | `/api/v1/alarm-settings` | anyone who reaches the server; bearer `NEXUSWAVE_READ_TOKEN` when it is set: the language of the alarm messages for clients that ask for none |
+| PUT | `/api/v1/alarm-settings` | administrator or technician: `message_language`, one of the eight or null |
 | POST | `/api/v1/nodes/{node_id}/commands` | administrator, technician or operator: an order to a node over MQTT; `transmitter.start` needs `confirm` |
 | GET | `/api/v1/commands` | administrator, technician or operator |
 | POST | `/api/v1/nodes/{node_id}/rds` | administrator, technician or operator: the RDS settings of a station, sent to an RDS node over MQTT |
